@@ -7,6 +7,9 @@ import { TitleScene } from './scenes/TitleScene.js';
 import { WorldScene } from './scenes/WorldScene.js';
 import { UIScene } from './scenes/UIScene.js';
 import { EncounterScene } from './scenes/EncounterScene.js';
+import { NameScene } from './scenes/NameScene.js';
+import { LessonScene } from './scenes/LessonScene.js';
+import { BagScene } from './scenes/BagScene.js';
 
 window.Phaser = Phaser;
 
@@ -19,7 +22,7 @@ const start = () => { window.__voltlandia = new Phaser.Game({
   pixelArt: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 },
-  scene: [BootScene, TitleScene, WorldScene, UIScene, EncounterScene],
+  scene: [BootScene, TitleScene, NameScene, WorldScene, UIScene, EncounterScene, LessonScene, BagScene],
 }); };
 
 // Phones report the new screen size a moment after rotating, so measure again then.

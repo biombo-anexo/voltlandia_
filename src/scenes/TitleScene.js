@@ -5,7 +5,7 @@ import { fresh, store, wipe } from '../save.js';
 import { LUMI_COLORS } from '../logic.js';
 import { bindMute, isMuted, setMuted, playMusic } from '../audio.js';
 
-export const VERSION = 'v1.2';
+export const VERSION = 'v1.3';
 
 export class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
@@ -63,6 +63,8 @@ export class TitleScene extends Phaser.Scene {
     this.registry.set('save', save);
     this.cameras.main.fadeOut(300, 26, 28, 44);
     this.cameras.main.once('camerafadeoutcomplete', () => {
+      // Profe Volta asks the player's name first (also for saves from before names existed)
+      if (!save.name) return this.scene.start('Name');
       this.scene.start('World');
       this.scene.launch('UI');
     });

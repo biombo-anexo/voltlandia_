@@ -3,7 +3,7 @@ import { t } from '../i18n.js';
 import { store } from '../save.js';
 import { MAP, MAP_W, MAP_H, VOLTA_POS, START_POS } from '../data/map.js';
 import { TILE_KEYS, SOLID } from '../sprites.js';
-import { makeEncounter, needsTutorial, TUTORIAL_ENCOUNTER } from '../logic.js';
+import { makeEncounter, needsTutorial, TUTORIAL_ENCOUNTER, followerOf } from '../logic.js';
 import { playMusic } from '../audio.js';
 
 const T = 16;
@@ -26,6 +26,11 @@ export class WorldScene extends Phaser.Scene {
     this.facing = 'down';
     this.player = this.add.sprite(0, 0, 'player-down-0').setOrigin(0.5, 0.75).setDepth(10);
     this.placePlayer();
+    // the chosen Lumi walks one tile behind the player
+    this.follower = this.add.image(0, 0, 'lumi-red').setScale(0.5).setOrigin(0.5, 0.8).setDepth(9).setVisible(false);
+    this.followerTile = { ...this.tile };
+    this.followerBob = this.tweens.add({ targets: this.follower, scaleY: 0.46, duration: 350, yoyo: true, repeat: -1 });
+    this.refreshFollower();
 
     this.volta = this.add.sprite(VOLTA_POS.x * T + 8, VOLTA_POS.y * T + 12, 'volta').setOrigin(0.5, 0.75).setDepth(9);
     this.tweens.add({ targets: this.volta, y: this.volta.y - 1, duration: 500, yoyo: true, repeat: -1 });
@@ -42,6 +47,7 @@ export class WorldScene extends Phaser.Scene {
     this.moving = false;
     this.warnedGrass = false;
     this.events.on('wake', (sys, result) => { playMusic(this, 'town'); this.afterEncounter(result); });
+    this.events.on('resume', () => this.refreshFollower());
     playMusic(this, 'town');
   }
 
@@ -89,7 +95,9 @@ export class WorldScene extends Phaser.Scene {
     this.face(dir);
     if (this.blocked(nx, ny)) return;
     this.moving = true;
+    const from = { ...this.tile };
     this.tile = { x: nx, y: ny };
+    this.moveFollower(from);
     this.face(dir, 1);
     this.tweens.add({
       targets: this.player, x: nx * T + 8, y: ny * T + 12, duration: STEP_MS,
@@ -123,7 +131,7 @@ export class WorldScene extends Phaser.Scene {
     this.volta.setFlipX(this.tile.x < VOLTA_POS.x);
     const s = this.save;
     if (s.mission === 'none') {
-      this.ui.say(t('voltaIntro'), 'volta-portrait', () => {
+      this.ui.say(t('voltaIntro', s.name), 'volta-portrait', () => {
         s.mission = 'catchLumi';
         store(s);
         this.ui.refreshHud();
@@ -131,7 +139,7 @@ export class WorldScene extends Phaser.Scene {
     } else if (s.team.length === 0) {
       this.ui.say(t('voltaWaiting'), 'volta-portrait');
     } else {
-      this.ui.say(t('voltaDone', s.team.length), 'volta-portrait', () => {
+      this.ui.say(t('voltaDone', s.team.length, s.name), 'volta-portrait', () => {
         s.mission = 'done';
         store(s);
         this.bang.setVisible(false);
@@ -151,9 +159,30 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
+  /** Show the Lumi chosen in the bag (or the first one caught) behind the player. */
+  refreshFollower() {
+    this.save = this.registry.get('save');
+    const f = followerOf(this.save);
+    if (!f) return this.follower.setVisible(false);
+    const tex = `lumi-${f.color}`;
+    if (!this.follower.visible || this.follower.texture.key !== tex) {
+      this.follower.setTexture(tex).setVisible(true);
+      if (this.followerTile.x === this.tile.x && this.followerTile.y === this.tile.y) this.follower.setAlpha(0);
+      this.follower.setPosition(this.followerTile.x * T + 8, this.followerTile.y * T + 12);
+    }
+  }
+
+  moveFollower(to) {
+    this.followerTile = to;
+    if (!this.follower.visible) return;
+    this.follower.setDepth(to.y > this.tile.y ? 11 : 9); // in front when it walks below the player
+    this.tweens.add({ targets: this.follower, x: to.x * T + 8, y: to.y * T + 12, alpha: 1, duration: STEP_MS });
+  }
+
   afterEncounter() {
     this.inEncounter = false;
     this.save = this.registry.get('save');
+    this.refreshFollower();
     this.cameras.main.fadeIn(250, 26, 28, 44);
   }
 }

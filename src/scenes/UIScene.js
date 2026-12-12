@@ -3,6 +3,8 @@ import { t } from '../i18n.js';
 import { txt } from '../ui.js';
 import { blip, bindMute, isMuted, setMuted } from '../audio.js';
 import { VOICES, voiceForPortrait } from '../voices.js';
+import { openLessons } from './LessonScene.js';
+import { openBag } from './BagScene.js';
 
 // Overlay on top of the world: mission HUD, dialog box, touch controls.
 export class UIScene extends Phaser.Scene {
@@ -15,7 +17,7 @@ export class UIScene extends Phaser.Scene {
     this.closedAt = 0;
 
     // HUD
-    const hudBg = this.add.rectangle(12, 12, 330, 64, 0x1a1c2c, 0.8).setOrigin(0).setStrokeStyle(2, 0x566c86);
+    const hudBg = this.add.rectangle(12, 12, 380, 64, 0x1a1c2c, 0.8).setOrigin(0).setStrokeStyle(2, 0x566c86);
     this.missionText = txt(this, 24, 18, '', 20, '#f7e26b');
     this.teamText = txt(this, 24, 44, '', 20, '#f4f4f4');
     this.hud = [hudBg, this.missionText, this.teamText];
@@ -38,10 +40,25 @@ export class UIScene extends Phaser.Scene {
     // sound switch (also the M key)
     this.soundBtn = txt(this, 948, 12, '', 22, '#f4f4f4', { backgroundColor: '#1a1c2ccc', padding: { x: 8, y: 4 } })
       .setOrigin(1, 0).setInteractive({ useHandCursor: true });
-    const showSound = () => this.soundBtn.setText(isMuted() ? '♪ off' : '♪ on');
+    const showSound = () => { this.soundBtn.setText(isMuted() ? '♪ off' : '♪ on'); if (this.layoutPills) this.layoutPills(); };
     this.soundBtn.on('pointerdown', () => { setMuted(this.game, !isMuted()); showSound(); });
     bindMute(this, showSound);
     showSound();
+
+    // Profe Volta's lessons and the bag (also the L and I keys)
+    const touch = this.sys.game.device.input.touch;
+    const pill = (label, onPress) => txt(this, 0, 12, label, 22, '#f7e26b', { backgroundColor: '#5d275dee', padding: { x: 10, y: 4 } })
+      .setOrigin(1, 0).setInteractive({ useHandCursor: true }).on('pointerdown', onPress);
+    this.lessonsBtn = pill(t('lessonsBtn') + (touch ? '' : ' (L)'), () => this.openLessons());
+    this.bagBtn = pill(t('bagBtn') + (touch ? '' : ' (I)'), () => this.openBag());
+    this.layoutPills = () => {
+      this.lessonsBtn.setX(this.soundBtn.x - this.soundBtn.width - 8);
+      this.bagBtn.setX(this.lessonsBtn.x - this.lessonsBtn.width - 8);
+    };
+    this.layoutPills();
+    this.refreshHud();
+    this.input.keyboard.on('keydown-L', () => this.openLessons());
+    this.input.keyboard.on('keydown-I', () => this.openBag());
 
     if (this.sys.game.device.input.touch) this.makeTouchControls();
     this.events.on('wake', () => { this.refreshHud(); showSound(); });
@@ -50,8 +67,25 @@ export class UIScene extends Phaser.Scene {
   refreshHud() {
     const save = this.registry.get('save');
     this.missionText.setText(save.mission === 'done' ? t('hudMissionDone') : t('hudMission'));
-    this.teamText.setText(`${t('hudTeam', save.team.length)}   ★ ${save.stats.stars}`);
+    this.teamText.setText(`${save.name ? save.name + '  ·  ' : ''}${t('hudTeam', save.team.length)}  ·  ★ ${save.stats.stars}`);
     this.hud.forEach((o) => o.setVisible(save.mission !== 'none'));
+    // the lessons and bag open once Profe Volta has introduced himself
+    if (this.lessonsBtn) [this.lessonsBtn, this.bagBtn].forEach((b) => b.setVisible(save.mission !== 'none'));
+  }
+
+  canOpenMenu() {
+    const save = this.registry.get('save');
+    return save.mission !== 'none' && !this.dialogOpen && !this.scene.get('World').inEncounter;
+  }
+
+  openLessons() {
+    if (!this.canOpenMenu()) return;
+    openLessons(this, { pause: ['World', 'UI'] });
+  }
+
+  openBag() {
+    if (!this.canOpenMenu()) return;
+    openBag(this, ['World', 'UI']);
   }
 
   /** Show lines one by one. portrait: texture key or null. */

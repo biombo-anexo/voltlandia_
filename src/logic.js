@@ -65,3 +65,24 @@ export const TUTORIAL_ENCOUNTER = { species: 'lumi', color: 'red', volts: 9, vf:
 export function needsTutorial(save) {
   return !save.tutorialDone && (save.team || []).length === 0;
 }
+
+export const NAME_MAX = 12;
+/** Tidy a typed player name: letters, digits, spaces and . _ - only, at most NAME_MAX characters. Empty means invalid. */
+export function cleanName(raw) {
+  return String(raw || '').normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim();
+}
+
+/** The Lumi that walks behind the player, or null with an empty team. */
+export function followerOf(save) {
+  const team = save.team || [];
+  if (!team.length) return null;
+  const i = Number.isInteger(save.follower) && save.follower >= 0 && save.follower < team.length ? save.follower : 0;
+  return { index: i, ...team[i] };
+}
+
+/** How many Lumis of each colour the team has. */
+export function teamCounts(team = []) {
+  const out = Object.fromEntries(Object.keys(LUMI_COLORS).map((c) => [c, 0]));
+  team.forEach((m) => { if (m.color in out) out[m.color]++; });
+  return out;
+}

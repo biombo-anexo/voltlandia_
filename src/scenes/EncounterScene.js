@@ -5,6 +5,7 @@ import { store } from '../save.js';
 import { judge, hintNumbers, needsTutorial, RESISTORS, MAX_TRIES, LUMI_COLORS } from '../logic.js';
 import { colorBands, formatOhms } from '../solver.js';
 import { babble, bindMute, jingle, playMusic } from '../audio.js';
+import { openLessons } from './LessonScene.js';
 
 const BAND_HEX = {
   black: 0x1a1c2c, brown: 0x8a4b2a, red: 0xd03030, orange: 0xf08a24, yellow: 0xf7e26b, green: 0x38b764,
@@ -54,6 +55,9 @@ export class EncounterScene extends Phaser.Scene {
 
     txt(this, 24, 18, t('wild', t('colors')[this.enc.color]), 32, '#f4f4f4', { fontFamily: TITLE, stroke: '#1a1c2c', strokeThickness: 6 });
     this.triesText = txt(this, W - 24, 22, '', 24, '#f7e26b', { stroke: '#1a1c2c', strokeThickness: 5 }).setOrigin(1, 0);
+    // Profe Volta's full explanation, with this Lumi's numbers
+    this.theoryBtn = button(this, W - 24 - 170, 64, 170, 44, t('theory') + (this.sys.game.device.input.touch ? '' : ' (T)'), () => this.theory(), 0x3b5dc9);
+    this.theoryBtn.label.setFontSize(20);
 
     this.drawCircuit();
 
@@ -84,8 +88,10 @@ export class EncounterScene extends Phaser.Scene {
     k.on('keydown-ENTER', () => (this.teaching ? this.nextStep() : this.finished ? this.exit() : this.connect()));
     k.on('keydown-SPACE', () => (this.teaching ? this.nextStep() : this.finished ? this.exit() : this.connect()));
     k.on('keydown-H', () => this.hint());
+    k.on('keydown-T', () => this.theory());
     k.on('keydown-ESC', () => this.flee());
-    this.input.on('pointerdown', () => {
+    this.input.on('pointerdown', (pointer, over) => {
+      if (over && over.length && !this.teaching) return; // a button handles its own press
       if (this.teaching) { if (this.time.now - this.stepAt > 250) this.nextStep(); return; }
       if (this.finished && this.time.now - this.finishedAt > 300) this.exit();
     });
@@ -214,6 +220,7 @@ export class EncounterScene extends Phaser.Scene {
     const can = !this.busy && !this.finished && !this.teaching;
     [this.prevBtn, this.nextBtn, this.connectBtn, this.fleeBtn].forEach((b) => b.setEnabled(can));
     this.hintBtn.setEnabled(can && this.hintLevel <= 3);
+    this.theoryBtn.setEnabled(!this.busy && !this.teaching && !this.exiting);
   }
 
   resetLight() {
@@ -326,6 +333,11 @@ export class EncounterScene extends Phaser.Scene {
     this.save.stats.hints++;
     store(this.save);
     this.refresh();
+  }
+
+  theory() {
+    if (this.busy || this.teaching || this.exiting) return;
+    openLessons(this, { enc: this.enc, topic: 'led', pause: ['Encounter'] });
   }
 
   finish() {
