@@ -6,7 +6,7 @@ import { VOICES, voiceForPortrait } from '../voices.js';
 import { openLessons } from './LessonScene.js';
 import { openBag } from './BagScene.js';
 import { makeMinimap } from '../minimap.js';
-import { makeDpad } from '../dpad.js';
+import { padDirection, PAD } from '../dpad.js';
 
 // Overlay on top of the world: mission HUD, dialog box, touch controls.
 export class UIScene extends Phaser.Scene {
@@ -164,24 +164,22 @@ export class UIScene extends Phaser.Scene {
   }
 
   makeTouchControls() {
-    const pad = makeDpad(this.touch);
-    // Let go of every arrow whenever the overlay stops or starts hearing fingers,
-    // and whenever a finger lifts anywhere, even off the button or the canvas.
-    ['sleep', 'wake', 'pause', 'resume'].forEach((e) => this.events.on(e, pad.releaseAll));
-    const lift = (p) => pad.release(p.id);
-    this.input.on('pointerup', lift).on('pointerupoutside', lift);
-    this.game.events.on('blur', pad.releaseAll);
-    this.events.once('shutdown', () => { this.game.events.off('blur', pad.releaseAll); pad.releaseAll(); });
-    const mk = (x, y, label, key, size = 64) => {
-      const b = this.add.rectangle(x, y, size, size, 0xf4f4f4, 0.25).setStrokeStyle(3, 0xf4f4f4, 0.6).setInteractive();
+    this.hasPad = true;
+    const mk = (x, y, label, size = 64) => {
+      const b = this.add.rectangle(x, y, size, size, 0xf4f4f4, 0.25).setStrokeStyle(3, 0xf4f4f4, 0.6);
       txt(this, x, y, label, 30, '#f4f4f4').setOrigin(0.5).setAlpha(0.8);
-      if (key === 'a') {
-        b.on('pointerdown', () => { if (this.dialogOpen) this.advance(); else this.touch.a = true; });
-        return;
-      }
-      b.on('pointerdown', (p) => pad.press(p.id, key)).on('pointerout', (p) => pad.release(p.id));
+      return b;
     };
-    mk(110, 380, '▲', 'up'); mk(110, 500, '▼', 'down'); mk(50, 440, '◀', 'left'); mk(170, 440, '▶', 'right');
-    mk(880, 450, 'A', 'a', 84);
+    mk(PAD.x, PAD.y - 60, '▲'); mk(PAD.x, PAD.y + 60, '▼'); mk(PAD.x - 60, PAD.y, '◀'); mk(PAD.x + 60, PAD.y, '▶');
+    mk(880, 450, 'A', 84).setInteractive()
+      .on('pointerdown', () => { if (this.dialogOpen) this.advance(); else this.touch.a = true; });
+  }
+
+  /** Which way the on-screen arrows point right now, read from the fingers that are down. */
+  padDir() {
+    if (!this.hasPad) return null;
+    const cam = this.cameras.main;
+    const down = this.input.manager.pointers.filter((p) => p.isDown).map((p) => p.positionToCamera(cam));
+    return padDirection(down);
   }
 }

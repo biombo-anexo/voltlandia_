@@ -77,11 +77,11 @@ export class WorldScene extends Phaser.Scene {
     }
     touch.a = false;
 
-    let dir = null;
-    if (k.UP.isDown || k.W.isDown || touch.up) dir = 'up';
-    else if (k.DOWN.isDown || k.S.isDown || touch.down) dir = 'down';
-    else if (k.LEFT.isDown || k.A.isDown || touch.left) dir = 'left';
-    else if (k.RIGHT.isDown || k.D.isDown || touch.right) dir = 'right';
+    let dir = ui.padDir ? ui.padDir() : null;
+    if (k.UP.isDown || k.W.isDown) dir = 'up';
+    else if (k.DOWN.isDown || k.S.isDown) dir = 'down';
+    else if (k.LEFT.isDown || k.A.isDown) dir = 'left';
+    else if (k.RIGHT.isDown || k.D.isDown) dir = 'right';
     if (dir) this.step(dir);
   }
 

@@ -5,7 +5,7 @@ import { fresh, store, wipe } from '../save.js';
 import { LUMI_COLORS } from '../logic.js';
 import { bindMute, isMuted, setMuted, playMusic } from '../audio.js';
 
-export const VERSION = 'v1.4.2';
+export const VERSION = 'v1.4.3';
 
 export class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }

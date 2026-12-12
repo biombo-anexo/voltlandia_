@@ -1,39 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDpad } from '../src/dpad.js';
+import { padDirection, PAD } from '../src/dpad.js';
 
-const fresh = () => ({ up: false, down: false, left: false, right: false, a: false });
+const at = (dx, dy) => [{ x: PAD.x + dx, y: PAD.y + dy }];
 
-test('holding a direction and lifting the finger stops it', () => {
-  const touch = fresh(); const pad = makeDpad(touch);
-  pad.press(1, 'left'); assert.equal(touch.left, true);
-  pad.release(1); assert.equal(touch.left, false);
+test('a finger on each arrow walks that way', () => {
+  assert.equal(padDirection(at(0, -60)), 'up');
+  assert.equal(padDirection(at(0, 60)), 'down');
+  assert.equal(padDirection(at(-60, 0)), 'left');
+  assert.equal(padDirection(at(60, 0)), 'right');
 });
 
-test('a finger lifted while the pad could not hear it still lets go after releaseAll', () => {
-  // The encounter starts while ◀ is held, the overlay sleeps, the finger lifts
-  // unheard. When the overlay sleeps or wakes, every direction must let go.
-  const touch = fresh(); const pad = makeDpad(touch);
-  pad.press(1, 'left');
-  pad.releaseAll();
-  assert.equal(touch.left, false);
+test('a finger slightly off the arrow still counts, by the closer axis', () => {
+  assert.equal(padDirection(at(-70, 25)), 'left');
+  assert.equal(padDirection(at(20, -85)), 'up');
 });
 
-test('lifting one finger does not stop a direction another finger holds', () => {
-  const touch = fresh(); const pad = makeDpad(touch);
-  pad.press(1, 'left'); pad.press(2, 'up');
-  pad.release(2);
-  assert.equal(touch.left, true); assert.equal(touch.up, false);
+test('the dead centre and far away do nothing', () => {
+  assert.equal(padDirection(at(0, 0)), null);
+  assert.equal(padDirection(at(300, 0)), null);
+  assert.equal(padDirection([]), null);
 });
 
-test('sliding one finger to another arrow moves only that way', () => {
-  const touch = fresh(); const pad = makeDpad(touch);
-  pad.press(1, 'left'); pad.press(1, 'up');
-  assert.equal(touch.left, false); assert.equal(touch.up, true);
+test('no finger down means no direction, so nothing can stay stuck', () => {
+  assert.equal(padDirection([]), null);
 });
 
-test('releaseAll leaves the A button alone', () => {
-  const touch = fresh(); const pad = makeDpad(touch);
-  touch.a = true; pad.releaseAll();
-  assert.equal(touch.a, true);
+test('a second finger elsewhere (the A button) does not hide the pad finger', () => {
+  assert.equal(padDirection([{ x: 880, y: 450 }, { x: PAD.x - 60, y: PAD.y }]), 'left');
 });

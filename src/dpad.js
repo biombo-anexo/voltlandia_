@@ -1,19 +1,17 @@
-// On-screen arrows: which finger holds which direction. A finger lifted while
-// the overlay can't hear it (asleep during an encounter, paused under the bag,
-// or off the canvas) would otherwise leave the player walking forever.
-const DIRS = ['up', 'down', 'left', 'right'];
+// On-screen arrows. Each frame the direction is read from the fingers that are
+// down right now, so a lift the game didn't hear (during a battle, under the
+// bag, off the screen) can never leave the player walking or stuck, and a thumb
+// can slide from one arrow to the next without lifting.
+export const PAD = { x: 110, y: 440, inner: 14, outer: 110 };
 
-export function makeDpad(touch) {
-  const held = new Map(); // pointer id -> direction
-  const release = (id) => {
-    const dir = held.get(id);
-    if (!dir) return;
-    held.delete(id);
-    if (![...held.values()].includes(dir)) touch[dir] = false;
-  };
-  return {
-    press(id, dir) { release(id); held.set(id, dir); touch[dir] = true; },
-    release,
-    releaseAll() { held.clear(); DIRS.forEach((d) => { touch[d] = false; }); },
-  };
+/** points: positions of the fingers that are down, in screen pixels. */
+export function padDirection(points, pad = PAD) {
+  for (const p of points) {
+    const dx = p.x - pad.x, dy = p.y - pad.y;
+    const d = Math.hypot(dx, dy);
+    if (d < pad.inner || d > pad.outer) continue;
+    if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? 'left' : 'right';
+    return dy < 0 ? 'up' : 'down';
+  }
+  return null;
 }
