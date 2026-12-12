@@ -45,3 +45,17 @@ test('hint math and the game agree: 9 V red with 470 ohms gives 7/470 A', () => 
   const h = hintNumbers(enc);
   assert.ok(Math.abs(r.amps - h.spare / 470) < 1e-9);
 });
+
+import { TUTORIAL_ENCOUNTER, needsTutorial } from '../src/logic.js';
+
+test('tutorial encounter is a red Lumi on 9 V that the default 1 kΩ leaves dim', () => {
+  assert.deepEqual(TUTORIAL_ENCOUNTER, { species: 'lumi', color: 'red', volts: 9, vf: 2.0 });
+  assert.equal(judge(TUTORIAL_ENCOUNTER, 1000).outcome, 'dim');
+  assert.equal(bestResistor(TUTORIAL_ENCOUNTER), 470);
+});
+
+test('tutorial runs only before the first Lumi and only once', () => {
+  assert.equal(needsTutorial({ team: [] }), true);
+  assert.equal(needsTutorial({ team: [], tutorialDone: true }), false);
+  assert.equal(needsTutorial({ team: [{ species: 'lumi' }] }), false);
+});

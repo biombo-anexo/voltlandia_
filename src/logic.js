@@ -57,3 +57,11 @@ export function hintNumbers(enc) {
   const ideal = Math.round(spare / TARGET_AMPS);
   return { volts: enc.volts, vf: enc.vf, spare, ideal, best: bestResistor(enc), ma: TARGET_AMPS * 1000 };
 }
+
+/** The first Lumi is always the same, so Profe Volta's tutorial can use fixed, friendly numbers. */
+export const TUTORIAL_ENCOUNTER = { species: 'lumi', color: 'red', volts: 9, vf: LUMI_COLORS.red.vf };
+
+/** Profe Volta teaches the circuit before the player's first capture, once. */
+export function needsTutorial(save) {
+  return !save.tutorialDone && (save.team || []).length === 0;
+}

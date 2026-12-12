@@ -20,3 +20,4 @@ npm test
 ## Versions
 
 - **v1** (Dec 12): Pueblo Ohm, Profe Volta's first mission, Lumi capture puzzle (3 colours, 3 battery voltages), hints, save in the browser.
+- **v1.1** (Dec 12): Profe Volta teaches the circuit before the first capture (battery, LED, resistor, current) and the first try is free. LED model is now ideal so the game matches the hint math.

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { t } from '../i18n.js';
 import { txt, button, TITLE } from '../ui.js';
 import { store } from '../save.js';
-import { judge, hintNumbers, RESISTORS, MAX_TRIES, LUMI_COLORS } from '../logic.js';
+import { judge, hintNumbers, needsTutorial, RESISTORS, MAX_TRIES, LUMI_COLORS } from '../logic.js';
 import { colorBands, formatOhms } from '../solver.js';
 
 const BAND_HEX = {
@@ -25,6 +25,11 @@ export class EncounterScene extends Phaser.Scene {
     this.busy = false;
     this.finished = false;
     this.lit = 0;
+    this.teaching = false;
+    this.freeTry = false;
+    this.sayCount = 0;
+    this.step = 0;
+    this.tutBox = null;
   }
 
   create() {
@@ -72,20 +77,70 @@ export class EncounterScene extends Phaser.Scene {
     k.on('keydown-RIGHT', () => this.change(1));
     k.on('keydown-A', () => this.change(-1));
     k.on('keydown-D', () => this.change(1));
-    k.on('keydown-ENTER', () => (this.finished ? this.exit() : this.connect()));
-    k.on('keydown-SPACE', () => (this.finished ? this.exit() : this.connect()));
+    k.on('keydown-ENTER', () => (this.teaching ? this.nextStep() : this.finished ? this.exit() : this.connect()));
+    k.on('keydown-SPACE', () => (this.teaching ? this.nextStep() : this.finished ? this.exit() : this.connect()));
     k.on('keydown-H', () => this.hint());
     k.on('keydown-ESC', () => this.flee());
-    this.input.on('pointerdown', () => { if (this.finished && this.time.now - this.finishedAt > 300) this.exit(); });
+    this.input.on('pointerdown', () => {
+      if (this.teaching) { if (this.time.now - this.stepAt > 250) this.nextStep(); return; }
+      if (this.finished && this.time.now - this.finishedAt > 300) this.exit();
+    });
 
     this.say(t('ledVf', this.enc.vf) + ' · ' + t('battery') + ': ' + this.enc.volts + ' V');
     this.refresh();
+    if (needsTutorial(save)) this.startTutorial();
     this.cameras.main.fadeIn(250, 247, 226, 107);
+  }
+
+  // Profe Volta walks the player through the circuit before the first capture.
+  startTutorial() {
+    this.teaching = true;
+    this.step = 0;
+    this.tutLines = t('tut', this.enc);
+    // boxes around what each line talks about: whole circuit, battery, LED, resistor, current, resistor picker
+    this.tutBoxes = [
+      [P.x - 4, P.y - 4, P.w + 8, P.h + 8],
+      [C.left - 84, C.batY - 52, 116, 84],
+      [C.right - 32, C.ledY - 42, 116, 84],
+      [C.resX - 78, C.top - 26, 156, 84],
+      [P.x + 10, P.y + P.h - 44, 280, 40],
+      [18, 378, 368, 68],
+    ];
+    this.tutBox = this.add.graphics().setDepth(50);
+    this.tweens.add({ targets: this.tutBox, alpha: 0.35, duration: 450, yoyo: true, repeat: -1 });
+    this.more.setVisible(true);
+    this.showStep();
+  }
+
+  showStep() {
+    this.stepAt = this.time.now;
+    const [x, y, w, h] = this.tutBoxes[this.step];
+    this.tutBox.clear().lineStyle(4, 0xf7e26b).strokeRoundedRect(x, y, w, h, 8);
+    // an example reading while Profe Volta points at the current
+    this.currentText.setText(this.step === 4 ? t('current', '? mA') : '');
+    this.say(this.tutLines[this.step], true);
+    this.refresh();
+  }
+
+  nextStep() {
+    if (!this.teaching) return;
+    this.step++;
+    if (this.step < this.tutLines.length - 1) return this.showStep();
+    if (this.step === this.tutLines.length - 1) {
+      // last line stays up while the player tries: controls come back, the picker stays marked
+      this.showStep();
+      this.teaching = false;
+      this.freeTry = true;
+      this.more.setVisible(false);
+      this.refresh();
+      this.time.delayedCall(6000, () => this.tutBox && this.tutBox.destroy());
+    }
   }
 
   get ohms() { return RESISTORS[this.rIndex]; }
 
   say(s, portrait = false) {
+    this.sayCount++;
     this.msgPortrait.setVisible(portrait);
     this.msg.setX(portrait ? 96 : 40).setWordWrapWidth(portrait ? 810 : 870).setText(s);
   }
@@ -151,7 +206,7 @@ export class EncounterScene extends Phaser.Scene {
     this.drawResistor(this.resG, C.resX, C.top, 120, 34);
     this.resLabel.setText(formatOhms(this.ohms));
     this.triesText.setText(t('tries', this.tries) + ' ' + '⚡'.repeat(this.tries));
-    const can = !this.busy && !this.finished;
+    const can = !this.busy && !this.finished && !this.teaching;
     [this.prevBtn, this.nextBtn, this.connectBtn, this.fleeBtn].forEach((b) => b.setEnabled(can));
     this.hintBtn.setEnabled(can && this.hintLevel <= 3);
   }
@@ -166,7 +221,7 @@ export class EncounterScene extends Phaser.Scene {
   }
 
   change(d) {
-    if (this.busy || this.finished) return;
+    if (this.busy || this.finished || this.teaching) return;
     this.rIndex = Phaser.Math.Clamp(this.rIndex + d, 0, RESISTORS.length - 1);
     this.resetLight();
     this.drawLed(false);
@@ -174,7 +229,7 @@ export class EncounterScene extends Phaser.Scene {
   }
 
   connect() {
-    if (this.busy || this.finished) return;
+    if (this.busy || this.finished || this.teaching) return;
     this.busy = true;
     const r = judge(this.enc, this.ohms);
     this.save.stats.connects++;
@@ -187,8 +242,11 @@ export class EncounterScene extends Phaser.Scene {
     this.tweens.add({ targets: this.ledGlow, alpha: Math.min(0.9, this.lit * 0.75), duration: 200 });
     if (r.amps >= 0.005) this.lumi.setTexture(`lumi-${this.enc.color}-glow`);
 
+    const free = this.freeTry;
+    this.freeTry = false;
+    if (free && this.tutBox) { this.tutBox.destroy(); this.tutBox = null; }
     if (r.outcome === 'capture') return this.capture();
-    this.tries--;
+    if (!free) this.tries--;
     if (r.outcome === 'burnt') {
       this.save.stats.burnt++;
       this.cameras.main.shake(300, 0.01);
@@ -199,6 +257,10 @@ export class EncounterScene extends Phaser.Scene {
       this.tweens.add({ targets: this.lumi, angle: 6, duration: 80, yoyo: true, repeat: 3, onComplete: () => this.lumi.clearTint().setAngle(0) });
     }
     this.say(t('out')[r.outcome]);
+    if (free) {
+      const mine = this.sayCount;
+      this.time.delayedCall(2200, () => { if (this.sayCount === mine && !this.finished) this.say(t('tutAfter'), true); });
+    }
     store(this.save);
     this.time.delayedCall(700, () => {
       this.busy = false;
@@ -242,13 +304,13 @@ export class EncounterScene extends Phaser.Scene {
   }
 
   flee() {
-    if (this.busy || this.finished) return;
+    if (this.busy || this.finished || this.teaching) return;
     this.say(t('fledByChoice'));
     this.finish();
   }
 
   hint() {
-    if (this.busy || this.finished) return;
+    if (this.busy || this.finished || this.teaching) return;
     if (this.hintLevel >= 3) { this.say(t('noMoreHints'), true); this.hintLevel = 4; this.refresh(); return; }
     const h = hintNumbers(this.enc);
     this.say(t('hints', h)[this.hintLevel], true);
@@ -260,6 +322,8 @@ export class EncounterScene extends Phaser.Scene {
 
   finish() {
     this.finished = true;
+    this.save.tutorialDone = true;
+    store(this.save);
     this.finishedAt = this.time.now;
     this.more.setVisible(true);
     this.refresh();

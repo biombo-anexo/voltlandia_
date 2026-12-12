@@ -55,6 +55,15 @@ const S = {
     perfect: '¡Sin pistas! Ganaste una estrella.',
     fled: 'La Lumi se cansó y se escondió en la hierba.',
     fledByChoice: 'Saliste corriendo. ¡Vuelve cuando quieras!',
+    tut: (e) => [
+      '¡Espera! Es tu primera Lumi. Antes de conectar, te enseño el circuito. (Enter o toca para seguir)',
+      `Esta es la batería: da ${e.volts} V. Es la que empuja la corriente por el cable.`,
+      `Este es el LED de la Lumi. Para encender se queda con ${e.vf} V.`,
+      `Y esta es la resistencia. A ella le toca el voltaje que sobra: ${e.volts}\u00a0−\u00a0${e.vf}\u00a0=\u00a0${e.volts - e.vf}\u00a0V.`,
+      'Aquí verás la corriente. Una Lumi brilla feliz entre 10 y 25 mA, idealmente unos 15 mA.',
+      'Cambia la resistencia con ◀ ▶. Más ohmios, menos corriente. ¡Conecta! Este primer intento no gasta rayos.',
+    ],
+    tutAfter: 'Ese intento fue gratis. Desde ahora cada conexión gasta un rayo. Si te atascas, pulsa Pista.',
   },
   en: {
     subtitle: 'Catch Sparks. Learn electronics.',
@@ -111,6 +120,15 @@ const S = {
     perfect: 'No hints! You earned a star.',
     fled: 'The Lumi got tired and hid in the grass.',
     fledByChoice: 'You ran away. Come back any time!',
+    tut: (e) => [
+      "Wait! It's your first Lumi. Before you connect, let me show you the circuit. (Enter or tap to go on)",
+      `This is the battery: it gives ${e.volts} V. It pushes the current through the wire.`,
+      `This is the Lumi's LED. To light up it keeps ${e.vf} V for itself.`,
+      `And this is the resistor. It gets the voltage that's left: ${e.volts}\u00a0−\u00a0${e.vf}\u00a0=\u00a0${e.volts - e.vf}\u00a0V.`,
+      'Here you will see the current. A Lumi shines happily between 10 and 25 mA, ideally about 15 mA.',
+      "Change the resistor with ◀ ▶. More ohms, less current. Connect! This first try doesn't cost a bolt.",
+    ],
+    tutAfter: 'That try was free. From now on every connection costs a bolt. If you get stuck, press Hint.',
   },
 };
 

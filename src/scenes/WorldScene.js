@@ -3,7 +3,7 @@ import { t } from '../i18n.js';
 import { store } from '../save.js';
 import { MAP, MAP_W, MAP_H, VOLTA_POS, START_POS } from '../data/map.js';
 import { TILE_KEYS, SOLID } from '../sprites.js';
-import { makeEncounter } from '../logic.js';
+import { makeEncounter, needsTutorial, TUTORIAL_ENCOUNTER } from '../logic.js';
 
 const T = 16;
 const STEP_MS = 150;
@@ -145,7 +145,7 @@ export class WorldScene extends Phaser.Scene {
     this.time.delayedCall(300, () => {
       this.scene.sleep('UI');
       this.scene.sleep();
-      this.scene.launch('Encounter', makeEncounter());
+      this.scene.launch('Encounter', needsTutorial(this.save) ? { ...TUTORIAL_ENCOUNTER } : makeEncounter());
     });
   }
 
