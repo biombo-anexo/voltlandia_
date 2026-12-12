@@ -22,6 +22,7 @@ export class BagScene extends Phaser.Scene {
   init(data) {
     this.resumeKeys = data.resume || [];
     this.page = 0;
+    this.closing = false;
   }
 
   create() {
@@ -86,10 +87,10 @@ export class BagScene extends Phaser.Scene {
       const chosen = f && f.index === i;
       const bg = this.add.rectangle(x, y, 140, 98, chosen ? 0x38b764 : 0x333c57).setOrigin(0).setStrokeStyle(3, chosen ? 0xf7e26b : 0x566c86)
         .setInteractive({ useHandCursor: true }).on('pointerup', () => this.choose(i));
-      const img = this.add.image(x + 70, y + 34, `lumi-${m.color}`).setScale(1.75);
-      const name = txt(this, x + 70, y + 68, `${t('lumiName', t('colors')[m.color])} #${i + 1}`, 16, '#f4f4f4').setOrigin(0.5, 0);
+      const img = this.add.image(x + 70, y + 28, `lumi-${m.color}`).setScale(1.5);
+      const name = txt(this, x + 70, y + 54, `${t('lumiName', t('colors')[m.color])} #${i + 1}`, 16, '#f4f4f4').setOrigin(0.5, 0);
       this.cards.add([bg, img, name]);
-      if (chosen) this.cards.add(txt(this, x + 136, y + 4, t('follows'), 15, '#f7e26b').setOrigin(1, 0));
+      if (chosen) this.cards.add(txt(this, x + 70, y + 76, t('follows'), 15, '#1a1c2c').setOrigin(0.5, 0));
     });
   }
 

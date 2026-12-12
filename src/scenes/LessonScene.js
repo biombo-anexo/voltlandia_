@@ -27,6 +27,7 @@ export class LessonScene extends Phaser.Scene {
   init(data) {
     this.enc = data.enc || null;
     this.resumeKeys = data.resume || [];
+    this.closing = false;
     this.topic = Math.max(0, TOPICS.indexOf(data.topic));
     this.page = 0;
   }
@@ -59,7 +60,7 @@ export class LessonScene extends Phaser.Scene {
     this.prev = button(this, 276, 468, 64, 44, '◀', () => this.turn(-1), 0x566c86);
     this.next = button(this, 868, 468, 64, 44, '▶', () => this.turn(1), 0x566c86);
     this.pageText = txt(this, 604, 476, '', 20, '#f4f4f4').setOrigin(0.5, 0);
-    if (!this.sys.game.device.input.touch) txt(this, 26, 484, t('lessonKeys'), 16, '#94b0c2');
+    if (!this.sys.game.device.input.touch) txt(this, 26, 470, t('lessonKeys'), 16, '#94b0c2', { wordWrap: { width: 236 } });
 
     const k = this.input.keyboard;
     k.on('keydown-LEFT', () => this.turn(-1));
@@ -162,17 +163,15 @@ export class LessonScene extends Phaser.Scene {
       g.fillStyle(0x1a1c2c).fillRect(L - 6, cy - 20, 12, 40);
       this.battery(g, L, cy, kind === 'led' ? ex.volts : kind === 'mixed' ? 12 : 9);
       if (kind === 'led') {
-        g.fillStyle(0x1a1c2c).fillRect(cx - 44, T - 6, 88, 12);
         this.resistor(g, cx, T, 76, 24, ex.best);
         this.label(cx, T + 30, `${ex.best} Ω`);
-        g.fillStyle(0x1a1c2c).fillRect(R - 6, cy - 22, 12, 44);
+        g.fillStyle(0x1a1c2c).fillRect(R - 6, cy - 11, 12, 24);
         const col = { red: 0xe43b44, green: 0x3ec85a, blue: 0x3b8cf0 }[ex.color];
         g.fillStyle(col).fillTriangle(R - 16, cy - 12, R + 16, cy - 12, R, cy + 10);
         g.fillStyle(0xf4f4f4).fillRect(R - 16, cy + 10, 32, 4);
         this.label(R - 2, cy + 34, `${ex.vf} V`, '#73eff7');
         this.label(cx, B + 20, `I ≈ ${ex.ma} mA`, '#73eff7');
       } else if (kind === 'series') {
-        g.fillStyle(0x1a1c2c).fillRect(cx - 66, T - 6, 132, 12);
         this.resistor(g, cx - 34, T, 56, 20, 100);
         this.resistor(g, cx + 34, T, 56, 20, 220);
         this.label(cx - 34, T + 26, 'R1');
@@ -187,7 +186,6 @@ export class LessonScene extends Phaser.Scene {
         this.label(cx + 6, B + 20, 'Rt = R1·R2 / (R1+R2)', '#f7e26b', 16);
       } else {
         // 1 kΩ on top, two 1 kΩ in parallel on the right side
-        g.fillStyle(0x1a1c2c).fillRect(cx - 40, T - 6, 80, 12);
         this.resistor(g, cx, T, 64, 20, 1000);
         this.label(cx, T + 26, '1 kΩ · 8 V');
         g.lineStyle(4, WIRE).strokeRect(R - 40, cy - 40, 40, 80);
@@ -238,7 +236,7 @@ export class LessonScene extends Phaser.Scene {
       g.strokePath();
       this.label(x0 + w / 5, y0 + 16, '1τ', '#73eff7');
       this.label(x0 + w, y0 + 16, '5τ', '#73eff7');
-      this.label(x0 + w / 5 + 32, y0 - h * 0.632 - 14, '63 %', '#f4f4f4');
+      this.label(x0 + w / 5 + 40, y0 - h * 0.632 + 18, '63 %', '#f4f4f4');
       this.label(x0 + w - 24, y0 - h - 12, '99 %', '#f4f4f4');
       this.label(cx, PIC.y + 262, 'τ = R × C', '#f7e26b', 22);
     }
