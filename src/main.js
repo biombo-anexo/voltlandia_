@@ -10,6 +10,7 @@ import { EncounterScene } from './scenes/EncounterScene.js';
 import { NameScene } from './scenes/NameScene.js';
 import { LessonScene } from './scenes/LessonScene.js';
 import { BagScene } from './scenes/BagScene.js';
+import { installTouchpad } from './touchpad.js';
 
 window.Phaser = Phaser;
 
@@ -24,6 +25,9 @@ const start = () => { window.__voltlandia = new Phaser.Game({
   input: { activePointers: 3 },
   scene: [BootScene, TitleScene, NameScene, WorldScene, UIScene, EncounterScene, LessonScene, BagScene],
 }); };
+
+// Arrows and A button go on the dark band under the game when the phone is upright.
+installTouchpad(() => setTimeout(() => window.__voltlandia && window.__voltlandia.scale.refresh(), 0));
 
 // Phones report the new screen size a moment after rotating, so measure again then.
 const refit = () => setTimeout(() => window.__voltlandia && window.__voltlandia.scale.refresh(), 150);

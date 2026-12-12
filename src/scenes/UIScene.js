@@ -7,6 +7,7 @@ import { openLessons } from './LessonScene.js';
 import { openBag } from './BagScene.js';
 import { makeMinimap } from '../minimap.js';
 import { padDirection, PAD } from '../dpad.js';
+import { touchpad } from '../touchpad.js';
 
 // Overlay on top of the world: mission HUD, dialog box, touch controls.
 export class UIScene extends Phaser.Scene {
@@ -68,7 +69,8 @@ export class UIScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-L', () => this.openLessons());
     this.input.keyboard.on('keydown-I', () => this.openBag());
 
-    if (this.sys.game.device.input.touch) this.makeTouchControls();
+    if (touchpad.active) touchpad.setOnA(() => { if (!this.scene.isActive()) return; if (this.dialogOpen) this.advance(); else this.touch.a = true; });
+    else if (this.sys.game.device.input.touch) this.makeTouchControls();
     this.events.on('wake', () => { this.refreshHud(); showSound(); });
   }
 
@@ -177,6 +179,7 @@ export class UIScene extends Phaser.Scene {
 
   /** Which way the on-screen arrows point right now, read from the fingers that are down. */
   padDir() {
+    if (touchpad.active) return touchpad.dir();
     if (!this.hasPad) return null;
     const cam = this.cameras.main;
     const down = this.input.manager.pointers.filter((p) => p.isDown).map((p) => p.positionToCamera(cam));
