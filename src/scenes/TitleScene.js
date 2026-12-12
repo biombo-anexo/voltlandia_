@@ -30,7 +30,7 @@ export class TitleScene extends Phaser.Scene {
     const hasSave = this.registry.get('hasSave');
     this.mainBtn = button(this, W / 2 - 130, 420, 260, 56, '', () => this.play(false), 0x38b764);
     if (hasSave) this.newBtn = button(this, W / 2 - 130, 486, 260, 40, '', () => this.play(true), 0x566c86);
-    this.langBtn = button(this, 24, 24, 230, 44, '', () => { setLang(getLang() === 'es' ? 'en' : 'es'); this.refresh(); }, 0x5d275d);
+    this.langBtn = button(this, 24, 446, 210, 40, '', () => { setLang(getLang() === 'es' ? 'en' : 'es'); this.refresh(); }, 0x5d275d);
     this.footer = txt(this, 24, 510, '', 18, '#94b0c2');
     txt(this, W - 24, 24, VERSION, 22, '#94b0c2').setOrigin(1, 0);
     this.soundBtn = txt(this, W - 24, 56, '', 22, '#f4f4f4').setOrigin(1, 0).setInteractive({ useHandCursor: true });
@@ -49,7 +49,7 @@ export class TitleScene extends Phaser.Scene {
     this.subtitle.setText(t('subtitle'));
     this.mainBtn.label.setText(hasSave ? t('continue') : t('newGame'));
     if (this.newBtn) this.newBtn.label.setText(t('newGame')).setFontSize(20);
-    this.langBtn.label.setText(t('lang')).setFontSize(20);
+    this.langBtn.label.setText(t('lang')).setFontSize(18);
     this.footer.setText(t('madeFor'));
   }
 

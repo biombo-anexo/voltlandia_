@@ -22,6 +22,11 @@ const start = () => { window.__voltlandia = new Phaser.Game({
   scene: [BootScene, TitleScene, WorldScene, UIScene, EncounterScene],
 }); };
 
+// Phones report the new screen size a moment after rotating, so measure again then.
+const refit = () => setTimeout(() => window.__voltlandia && window.__voltlandia.scale.refresh(), 150);
+window.addEventListener('orientationchange', refit);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', refit);
+
 // Wait briefly for the pixel font so the first texts don't render in the fallback font.
 Promise.race([
   Promise.all([document.fonts.load('24px "Pixelify Sans"'), document.fonts.load('bold 24px "Pixelify Sans"'), document.fonts.load('24px VT323')]),
