@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 import { t } from '../i18n.js';
 import { txt } from '../ui.js';
-import { blip, bindMute, isMuted, setMuted } from '../audio.js';
+import { blip, bindMute, isMuted, setMuted, jingle } from '../audio.js';
 import { VOICES, voiceForPortrait } from '../voices.js';
 import { openLessons } from './LessonScene.js';
 import { openBag } from './BagScene.js';
+import { makeMinimap } from '../minimap.js';
 
 // Overlay on top of the world: mission HUD, dialog box, touch controls.
 export class UIScene extends Phaser.Scene {
@@ -37,8 +38,14 @@ export class UIScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-ENTER', () => this.advance());
     this.input.keyboard.on('keydown-Z', () => this.advance());
 
+    // minimap in the top-right corner; the buttons sit under it
+    this.minimap = makeMinimap(this, 768, 10);
+    const pillY = this.minimap.bottom + 8;
+    this.zoneToast = txt(this, 480, 96, '', 30, '#f7e26b', { fontFamily: '"Pixelify Sans", monospace', stroke: '#1a1c2c', strokeThickness: 6 })
+      .setOrigin(0.5).setAlpha(0).setDepth(20);
+
     // sound switch (also the M key)
-    this.soundBtn = txt(this, 948, 12, '', 22, '#f4f4f4', { backgroundColor: '#1a1c2ccc', padding: { x: 8, y: 4 } })
+    this.soundBtn = txt(this, 948, pillY, '', 22, '#f4f4f4', { backgroundColor: '#1a1c2ccc', padding: { x: 8, y: 4 } })
       .setOrigin(1, 0).setInteractive({ useHandCursor: true });
     const showSound = () => { this.soundBtn.setText(isMuted() ? '♪ off' : '♪ on'); if (this.layoutPills) this.layoutPills(); };
     this.soundBtn.on('pointerdown', () => { setMuted(this.game, !isMuted()); showSound(); });
@@ -47,7 +54,7 @@ export class UIScene extends Phaser.Scene {
 
     // Profe Volta's lessons and the bag (also the L and I keys)
     const touch = this.sys.game.device.input.touch;
-    const pill = (label, onPress) => txt(this, 0, 12, label, 22, '#f7e26b', { backgroundColor: '#5d275dee', padding: { x: 10, y: 4 } })
+    const pill = (label, onPress) => txt(this, 0, pillY, label, 22, '#f7e26b', { backgroundColor: '#5d275dee', padding: { x: 10, y: 4 } })
       .setOrigin(1, 0).setInteractive({ useHandCursor: true }).on('pointerdown', onPress);
     this.lessonsBtn = pill(t('lessonsBtn') + (touch ? '' : ' (L)'), () => this.openLessons());
     this.bagBtn = pill(t('bagBtn') + (touch ? '' : ' (I)'), () => this.openBag());
@@ -69,8 +76,27 @@ export class UIScene extends Phaser.Scene {
     this.missionText.setText(save.mission === 'done' ? t('hudMissionDone') : t('hudMission'));
     this.teamText.setText(`${save.name ? save.name + '  ·  ' : ''}${t('hudTeam', save.team.length)}  ·  ★ ${save.stats.stars}`);
     this.hud.forEach((o) => o.setVisible(save.mission !== 'none'));
+    if (this.minimap) this.minimap.setVisible(save.mission !== 'none');
     // the lessons and bag open once Profe Volta has introduced himself
     if (this.lessonsBtn) [this.lessonsBtn, this.bagBtn].forEach((b) => b.setVisible(save.mission !== 'none'));
+  }
+
+  update() {
+    const world = this.scene.get('World');
+    if (this.minimap && world && world.tile && world.save) this.minimap.update(world);
+  }
+
+  /** A banner with the zone's name when the player walks into it. */
+  showZone(zone, isNew) {
+    const name = t('zoneNames')[zone];
+    this.zoneToast.setText(isNew ? t('discovered', name) : name).setAlpha(0).setY(96);
+    this.tweens.killTweensOf(this.zoneToast);
+    this.tweens.chain({ targets: this.zoneToast, tweens: [
+      { alpha: 1, y: 88, duration: 250 },
+      { alpha: 1, duration: isNew ? 1600 : 900 },
+      { alpha: 0, duration: 400 },
+    ] });
+    if (isNew) jingle(this.game, 'discover');
   }
 
   canOpenMenu() {

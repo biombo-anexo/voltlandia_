@@ -167,7 +167,7 @@ export function jingle(game, kind) {
   const ctx = game.sound.context;
   if (!ctx || ctx.state !== 'running') return;
   setup(ctx);
-  const tunes = { capture: ['C5', 'E5', 'G5', 'C6'], burnt: ['E4', 'C4', 'A3'] };
+  const tunes = { capture: ['C5', 'E5', 'G5', 'C6'], burnt: ['E4', 'C4', 'A3'], discover: ['G4', 'C5', 'D5', 'G5'] };
   const t0 = ctx.currentTime + 0.02;
   tunes[kind].forEach((n, i) => playNote(ctx, master, { wave: kind === 'burnt' ? 'sawtooth' : 'pulse25', gain: 0.12 }, { note: n, len: i === tunes[kind].length - 1 ? 3 : 1 }, t0 + i * 0.09, 0.09));
 }

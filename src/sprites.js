@@ -231,13 +231,43 @@ const TILES = {
     p.rect(2, 3, 12, 7, '#c49a5f'); p.rect(2, 3, 12, 1, PAL.k); p.rect(2, 9, 12, 1, PAL.k);
     p.rect(4, 5, 8, 1, PAL.n); p.rect(4, 7, 6, 1, PAL.n);
   },
+  sand(p) {
+    const r = rng(31);
+    p.rect(0, 0, 16, 16, '#f2e3b8');
+    for (let i = 0; i < 14; i++) p.set(r() * 16, r() * 16, r() < 0.5 ? '#dcc58f' : '#fbf1d2');
+  },
+  rock(p) {
+    const r = rng(37);
+    p.rect(0, 0, 16, 16, '#f2e3b8');
+    for (let i = 0; i < 8; i++) p.set(r() * 16, r() * 16, '#dcc58f');
+    const q = new Px(16, 16);
+    q.disc(8, 9, 6, PAL.G); q.disc(7, 8, 4.5, PAL.g); q.rect(5, 6, 3, 1, PAL.w); q.rect(9, 11, 3, 1, PAL.G);
+    q.outline();
+    q.d.forEach((c, i) => { if (c) p.d[i] = c; });
+  },
+  bridge(p) {
+    p.rect(0, 0, 16, 16, PAL.B);
+    p.rect(0, 2, 16, 12, '#a0674d');
+    for (let x = 3; x < 16; x += 4) p.rect(x, 2, 1, 12, PAL.n);
+    p.rect(0, 2, 16, 1, PAL.k); p.rect(0, 13, 16, 1, PAL.k);
+  },
+  pine(p) {
+    grassBase(p, 17);
+    const q = new Px(16, 16);
+    q.rect(7, 12, 2, 4, PAL.n);
+    for (let j = 0; j < 4; j++) q.rect(7 - j * 1.5, 1 + j * 3, 2 + j * 3, 3, j % 2 ? PAL.E : '#1f5a5f');
+    q.set(8, 2, PAL.l); q.set(6, 6, PAL.e); q.set(10, 9, PAL.e);
+    q.outline();
+    q.d.forEach((c, i) => { if (c) p.d[i] = c; });
+  },
 };
 
 export const TILE_KEYS = {
   '.': 'grass', ',': 'tall', '=': 'path', '~': 'water', T: 'tree', '^': 'roof', h: 'wall', D: 'door',
   A: 'labroof', L: 'labwall', '*': 'flowers', f: 'fence', s: 'sign', P: 'door',
+  d: 'sand', r: 'rock', b: 'bridge', p: 'pine',
 };
-export const SOLID = new Set(['~', 'T', '^', 'h', 'D', 'A', 'L', 'f', 's', 'P']);
+export const SOLID = new Set(['~', 'T', '^', 'h', 'D', 'A', 'L', 'f', 's', 'P', 'r', 'p']);
 
 function add(scene, key, px) { if (!scene.textures.exists(key)) scene.textures.addCanvas(key, px.canvas()); }
 

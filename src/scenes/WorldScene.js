@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { t } from '../i18n.js';
 import { store } from '../save.js';
-import { MAP, MAP_W, MAP_H, VOLTA_POS, START_POS } from '../data/map.js';
+import { MAP, MAP_W, MAP_H, VOLTA_POS, START_POS, SIGNS, zoneAt, reveal } from '../data/map.js';
 import { TILE_KEYS, SOLID } from '../sprites.js';
 import { makeEncounter, needsTutorial, TUTORIAL_ENCOUNTER, followerOf } from '../logic.js';
 import { playMusic } from '../audio.js';
@@ -23,6 +23,8 @@ export class WorldScene extends Phaser.Scene {
     this.save = this.registry.get('save');
     const pos = this.save.pos && !this.blocked(this.save.pos.x, this.save.pos.y) ? this.save.pos : START_POS;
     this.tile = { ...pos };
+    this.zone = zoneAt(this.tile.x, this.tile.y);
+    this.explore();
     this.facing = 'down';
     this.player = this.add.sprite(0, 0, 'player-down-0').setOrigin(0.5, 0.75).setDepth(10);
     this.placePlayer();
@@ -105,9 +107,22 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
+  /** Reveal the minimap around the player and note new zones. Returns the zone if it is new. */
+  explore() {
+    const s = this.save;
+    s.seen = reveal(s.seen, this.tile.x, this.tile.y);
+    if (!s.zones.includes(this.zone)) { s.zones.push(this.zone); return this.zone; }
+    return null;
+  }
+
   arrived() {
     this.save.pos = { ...this.tile };
+    const zone = zoneAt(this.tile.x, this.tile.y);
+    const changed = zone !== this.zone;
+    this.zone = zone;
+    const isNew = this.explore();
     store(this.save);
+    if (changed && this.ui.showZone) this.ui.showZone(zone, !!isNew);
     if (this.charAt(this.tile.x, this.tile.y) !== ',') return;
     if (this.save.mission === 'none') {
       if (!this.warnedGrass) { this.warnedGrass = true; this.ui.say(t('grassBefore'), null); }
@@ -121,7 +136,7 @@ export class WorldScene extends Phaser.Scene {
     const x = this.tile.x + dx, y = this.tile.y + dy;
     const ch = this.charAt(x, y);
     if (x === VOLTA_POS.x && y === VOLTA_POS.y) return this.talkVolta();
-    if (ch === 's') return this.ui.say(t('signText'), null);
+    if (ch === 's') return this.ui.say(t('signText', SIGNS[`${x},${y}`]), null);
     if (ch === 'D') return this.ui.say(t('doorClosed'), null);
     if (ch === 'P') return this.ui.say(t('labClosed'), null);
   }
@@ -155,7 +170,7 @@ export class WorldScene extends Phaser.Scene {
     this.time.delayedCall(300, () => {
       this.scene.sleep('UI');
       this.scene.sleep();
-      this.scene.launch('Encounter', needsTutorial(this.save) ? { ...TUTORIAL_ENCOUNTER } : makeEncounter());
+      this.scene.launch('Encounter', needsTutorial(this.save) ? { ...TUTORIAL_ENCOUNTER } : makeEncounter(Math.random, this.zone));
     });
   }
 

@@ -20,10 +20,21 @@ export const RESISTORS = (() => {
   return out;
 })();
 
-export function makeEncounter(rand = Math.random) {
-  const colors = Object.keys(LUMI_COLORS);
+// Each zone of the map has its own wild Lumis and batteries.
+export const ZONE_SPAWNS = {
+  town: { colors: ['red', 'green', 'blue'], volts: [5, 9] },
+  forest: { colors: ['green', 'green', 'red'], volts: [9] },
+  meadow: { colors: ['red', 'red', 'green'], volts: [5, 9] },
+  lake: { colors: ['blue', 'blue', 'green'], volts: [9, 12] },
+  hills: { colors: ['red', 'green', 'blue'], volts: [12] },
+};
+
+export function makeEncounter(rand = Math.random, zone) {
+  const spawn = ZONE_SPAWNS[zone];
+  const colors = spawn ? spawn.colors : Object.keys(LUMI_COLORS);
+  const voltsList = spawn ? spawn.volts : [5, 9, 12];
   const color = colors[Math.floor(rand() * colors.length)];
-  const volts = [5, 9, 12][Math.floor(rand() * 3)];
+  const volts = voltsList[Math.floor(rand() * voltsList.length)];
   return { species: 'lumi', color, volts, vf: LUMI_COLORS[color].vf };
 }
 
