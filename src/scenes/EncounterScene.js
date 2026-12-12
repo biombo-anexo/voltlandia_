@@ -26,6 +26,7 @@ export class EncounterScene extends Phaser.Scene {
     this.hintLevel = 0;
     this.busy = false;
     this.finished = false;
+    this.exiting = false; // the scene object is reused, so a past exit must not block this one
     this.lit = 0;
     this.teaching = false;
     this.freeTry = false;

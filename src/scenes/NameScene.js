@@ -10,6 +10,7 @@ export class NameScene extends Phaser.Scene {
   constructor() { super('Name'); }
 
   create() {
+    this.done = false;
     const W = 960;
     this.save = this.registry.get('save');
     for (let i = 0; i < 40; i++) this.add.rectangle(Math.random() * W, Math.random() * 540, 2, 2, 0xf4f4f4, Math.random() * 0.6 + 0.2);
