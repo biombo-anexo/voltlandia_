@@ -29,7 +29,7 @@ export class WorldScene extends Phaser.Scene {
     this.volta = this.add.sprite(VOLTA_POS.x * T + 8, VOLTA_POS.y * T + 12, 'volta').setOrigin(0.5, 0.75).setDepth(9);
     this.tweens.add({ targets: this.volta, y: this.volta.y - 1, duration: 500, yoyo: true, repeat: -1 });
     // a "!" bubble over Profe Volta until the player talks to him
-    this.bang = this.add.text(VOLTA_POS.x * T + 8, VOLTA_POS.y * T - 10, '!', { fontFamily: 'monospace', fontSize: '12px', color: '#f7e26b', stroke: '#1a1c2c', strokeThickness: 3 }).setOrigin(0.5).setDepth(11).setResolution(4);
+    this.bang = this.add.image(VOLTA_POS.x * T + 8, VOLTA_POS.y * T - 14, 'bang').setOrigin(0.5).setDepth(11);
     this.tweens.add({ targets: this.bang, y: this.bang.y - 3, duration: 350, yoyo: true, repeat: -1 });
     this.bang.setVisible(this.save.mission !== 'done');
 

@@ -264,4 +264,7 @@ export function buildTextures(scene) {
   }
   const dot = new Px(4, 4); dot.rect(1, 0, 2, 4, PAL.Y); dot.rect(0, 1, 4, 2, PAL.Y); dot.rect(1, 1, 2, 2, PAL.w);
   add(scene, 'spark', dot);
+  // "!" speech mark over Profe Volta, drawn in pixels so it looks the same in every browser
+  const bang = new Px(5, 10); bang.rect(1, 1, 3, 5, PAL.Y); bang.rect(1, 7, 3, 2, PAL.Y); bang.outline();
+  add(scene, 'bang', bang);
 }
