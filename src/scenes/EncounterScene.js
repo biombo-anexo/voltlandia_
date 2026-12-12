@@ -1,0 +1,289 @@
+import Phaser from 'phaser';
+import { t } from '../i18n.js';
+import { txt, button, TITLE } from '../ui.js';
+import { store } from '../save.js';
+import { judge, hintNumbers, RESISTORS, MAX_TRIES, LUMI_COLORS } from '../logic.js';
+import { colorBands, formatOhms } from '../solver.js';
+
+const BAND_HEX = {
+  black: 0x1a1c2c, brown: 0x8a4b2a, red: 0xd03030, orange: 0xf08a24, yellow: 0xf7e26b, green: 0x38b764,
+  blue: 0x3b5dc9, violet: 0x8e44ad, grey: 0x94b0c2, white: 0xf4f4f4, gold: 0xd4af37, silver: 0xc0c0c0,
+};
+
+// Circuit layout inside the panel (absolute screen coordinates).
+const P = { x: 24, y: 76, w: 540, h: 270 };
+const C = { left: P.x + 80, right: P.x + 450, top: P.y + 50, bottom: P.y + 220, batY: P.y + 135, ledY: P.y + 135, resX: P.x + 265 };
+
+export class EncounterScene extends Phaser.Scene {
+  constructor() { super('Encounter'); }
+
+  init(enc) {
+    this.enc = enc;
+    this.tries = MAX_TRIES;
+    this.rIndex = RESISTORS.indexOf(1000);
+    this.hintLevel = 0;
+    this.busy = false;
+    this.finished = false;
+    this.lit = 0;
+  }
+
+  create() {
+    const W = 960;
+    const save = this.registry.get('save');
+    this.save = save;
+    const g = this.add.graphics();
+    g.fillGradientStyle(0x29366f, 0x29366f, 0x41a6f6, 0x41a6f6, 1).fillRect(0, 0, W, 360);
+    g.fillStyle(0x38b764).fillRect(0, 360, W, 180);
+    g.fillStyle(0x257179).fillEllipse(760, 300, 280, 56);
+    g.fillStyle(0x257179).fillEllipse(650, 335, 150, 30);
+
+    this.lumi = this.add.image(760, 205, `lumi-${this.enc.color}`).setScale(5);
+    this.lumi.x = 1100;
+    this.tweens.add({ targets: this.lumi, x: 760, duration: 500, ease: 'Back.out' });
+    this.bob = this.tweens.add({ targets: this.lumi, y: 195, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.ohmito = this.add.image(650, 300, 'ohmito').setScale(3);
+
+    txt(this, 24, 18, t('wild', t('colors')[this.enc.color]), 32, '#f4f4f4', { fontFamily: TITLE, stroke: '#1a1c2c', strokeThickness: 6 });
+    this.triesText = txt(this, W - 24, 22, '', 24, '#f7e26b', { stroke: '#1a1c2c', strokeThickness: 5 }).setOrigin(1, 0);
+
+    this.drawCircuit();
+
+    // controls
+    txt(this, 24, 356, t('pickR'), 20, '#1a1c2c');
+    if (!this.sys.game.device.input.touch) txt(this, W - 24, 356, t('keys'), 18, '#1a1c2c').setOrigin(1, 0);
+    this.prevBtn = button(this, 24, 384, 56, 56, '◀', () => this.change(-1), 0x566c86);
+    this.add.rectangle(88, 384, 228, 56, 0xf4f4f4).setOrigin(0).setStrokeStyle(3, 0x1a1c2c);
+    this.valueText = txt(this, 100, 398, '', 26, '#1a1c2c');
+    this.miniRes = this.add.graphics();
+    this.nextBtn = button(this, 324, 384, 56, 56, '▶', () => this.change(1), 0x566c86);
+    this.connectBtn = button(this, 396, 384, 180, 56, t('connect'), () => this.connect(), 0x38b764);
+    this.hintBtn = button(this, 592, 384, 150, 56, t('hint'), () => this.hint(), 0x5d275d);
+    this.fleeBtn = button(this, 758, 384, 150, 56, t('flee'), () => this.flee(), 0x566c86);
+
+    // message box
+    this.add.rectangle(24, 456, 912, 74, 0xf4f4f4).setOrigin(0).setStrokeStyle(4, 0x1a1c2c);
+    this.msgPortrait = this.add.image(62, 493, 'volta-portrait').setScale(2).setVisible(false);
+    this.msg = txt(this, 40, 466, '', 22, '#1a1c2c', { wordWrap: { width: 870 }, lineSpacing: 2 });
+    this.more = txt(this, 912, 504, '▼', 18, '#b13e53').setVisible(false);
+    this.tweens.add({ targets: this.more, y: 509, duration: 350, yoyo: true, repeat: -1 });
+
+    const k = this.input.keyboard;
+    k.on('keydown-LEFT', () => this.change(-1));
+    k.on('keydown-RIGHT', () => this.change(1));
+    k.on('keydown-A', () => this.change(-1));
+    k.on('keydown-D', () => this.change(1));
+    k.on('keydown-ENTER', () => (this.finished ? this.exit() : this.connect()));
+    k.on('keydown-SPACE', () => (this.finished ? this.exit() : this.connect()));
+    k.on('keydown-H', () => this.hint());
+    k.on('keydown-ESC', () => this.flee());
+    this.input.on('pointerdown', () => { if (this.finished && this.time.now - this.finishedAt > 300) this.exit(); });
+
+    this.say(t('ledVf', this.enc.vf) + ' · ' + t('battery') + ': ' + this.enc.volts + ' V');
+    this.refresh();
+    this.cameras.main.fadeIn(250, 247, 226, 107);
+  }
+
+  get ohms() { return RESISTORS[this.rIndex]; }
+
+  say(s, portrait = false) {
+    this.msgPortrait.setVisible(portrait);
+    this.msg.setX(portrait ? 96 : 40).setWordWrapWidth(portrait ? 810 : 870).setText(s);
+  }
+
+  drawCircuit() {
+    const g = this.add.graphics();
+    g.fillStyle(0x1a1c2c, 0.85).fillRoundedRect(P.x, P.y, P.w, P.h, 10);
+    g.fillStyle(0x29366f, 1);
+    for (let x = P.x + 12; x < P.x + P.w; x += 20) for (let y = P.y + 12; y < P.y + P.h; y += 20) g.fillRect(x, y, 2, 2);
+    // wires
+    g.lineStyle(5, 0x94b0c2);
+    g.strokeRect(C.left, C.top, C.right - C.left, C.bottom - C.top);
+    // battery: gap in the left wire with long (+) and short (-) plates
+    g.fillStyle(0x1a1c2c).fillRect(C.left - 6, C.batY - 18, 12, 36);
+    g.fillStyle(0xf4f4f4).fillRect(C.left - 26, C.batY - 12, 52, 6);
+    g.fillStyle(0xf4f4f4).fillRect(C.left - 14, C.batY + 6, 28, 6);
+    txt(this, C.left - 30, C.batY - 46, '+', 22, '#ef7d57');
+    txt(this, C.left - 66, C.batY - 14, `${this.enc.volts} V`, 26, '#f7e26b').setOrigin(1, 0).setX(C.left - 32);
+    // LED on the right wire: triangle pointing down (current flows down) and a bar
+    g.fillStyle(0x1a1c2c).fillRect(C.right - 6, C.ledY - 22, 12, 44);
+    const col = Phaser.Display.Color.HexStringToColor(LUMI_COLORS[this.enc.color].body).color;
+    this.ledColor = col;
+    this.ledGlow = this.add.circle(C.right, C.ledY, 34, col, 0);
+    this.ledShape = this.add.graphics();
+    this.drawLed(false);
+    txt(this, C.right + 26, C.ledY - 30, 'LED', 20, '#f4f4f4');
+    txt(this, C.right + 26, C.ledY - 6, `${this.enc.vf} V`, 20, '#73eff7');
+    // resistor body on the top wire (redrawn on change)
+    g.fillStyle(0x1a1c2c).fillRect(C.resX - 70, C.top - 6, 140, 12);
+    this.resG = this.add.graphics();
+    this.resLabel = txt(this, C.resX, C.top + 26, '', 22, '#f4f4f4').setOrigin(0.5, 0);
+    this.currentText = txt(this, P.x + 20, P.y + P.h - 36, '', 24, '#f4f4f4');
+    // current dots that run along the loop: battery + → resistor → LED → back
+    this.path = new Phaser.Curves.Path(C.left, C.batY - 20)
+      .lineTo(C.left, C.top).lineTo(C.right, C.top).lineTo(C.right, C.bottom).lineTo(C.left, C.bottom).lineTo(C.left, C.batY + 20);
+    this.dots = [];
+    for (let i = 0; i < 16; i++) this.dots.push(this.add.image(0, 0, 'spark').setScale(3).setVisible(false));
+    this.flowT = 0;
+    this.flowSpeed = 0;
+  }
+
+  drawLed(burnt) {
+    const g = this.ledShape.clear();
+    const x = C.right, y = C.ledY;
+    g.fillStyle(burnt ? 0x566c86 : this.ledColor).fillTriangle(x - 18, y - 14, x + 18, y - 14, x, y + 12);
+    g.fillStyle(0xf4f4f4).fillRect(x - 18, y + 12, 36, 4);
+    if (burnt) { g.lineStyle(4, 0x1a1c2c); g.lineBetween(x - 14, y - 12, x + 14, y + 12); g.lineBetween(x + 14, y - 12, x - 14, y + 12); }
+  }
+
+  drawResistor(g, cx, cy, w, h) {
+    g.fillStyle(0xe8c39e).fillRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 3);
+    g.lineStyle(3, 0x1a1c2c).strokeRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 3);
+    const bands = colorBands(this.ohms);
+    const xs = [-0.3, -0.12, 0.06, 0.32];
+    bands.forEach((b, i) => g.fillStyle(BAND_HEX[b]).fillRect(cx + xs[i] * w - w * 0.04, cy - h / 2 + 2, w * 0.08, h - 4));
+  }
+
+  refresh() {
+    this.valueText.setText(formatOhms(this.ohms));
+    this.miniRes.clear();
+    this.drawResistor(this.miniRes, 262, 412, 84, 26);
+    this.resG.clear();
+    this.drawResistor(this.resG, C.resX, C.top, 120, 34);
+    this.resLabel.setText(formatOhms(this.ohms));
+    this.triesText.setText(t('tries', this.tries) + ' ' + '⚡'.repeat(this.tries));
+    const can = !this.busy && !this.finished;
+    [this.prevBtn, this.nextBtn, this.connectBtn, this.fleeBtn].forEach((b) => b.setEnabled(can));
+    this.hintBtn.setEnabled(can && this.hintLevel <= 3);
+  }
+
+  resetLight() {
+    this.lit = 0;
+    this.ledGlow.setAlpha(0);
+    this.flowSpeed = 0;
+    this.dots.forEach((d) => d.setVisible(false));
+    this.currentText.setText('');
+    this.lumi.setTexture(`lumi-${this.enc.color}`);
+  }
+
+  change(d) {
+    if (this.busy || this.finished) return;
+    this.rIndex = Phaser.Math.Clamp(this.rIndex + d, 0, RESISTORS.length - 1);
+    this.resetLight();
+    this.drawLed(false);
+    this.refresh();
+  }
+
+  connect() {
+    if (this.busy || this.finished) return;
+    this.busy = true;
+    const r = judge(this.enc, this.ohms);
+    this.save.stats.connects++;
+    const ma = r.amps * 1000;
+    this.currentText.setText(t('current', `${ma < 0.05 ? '0' : ma.toFixed(1)} mA`));
+    // light and current flow scale with the real current
+    this.lit = Phaser.Math.Clamp(r.amps / 0.02, 0, 1.2);
+    this.flowSpeed = Phaser.Math.Clamp(r.amps * 12, 0, 0.6);
+    this.dots.forEach((d) => d.setVisible(r.amps > 0.0005));
+    this.tweens.add({ targets: this.ledGlow, alpha: Math.min(0.9, this.lit * 0.75), duration: 200 });
+    if (r.amps >= 0.005) this.lumi.setTexture(`lumi-${this.enc.color}-glow`);
+
+    if (r.outcome === 'capture') return this.capture();
+    this.tries--;
+    if (r.outcome === 'burnt') {
+      this.save.stats.burnt++;
+      this.cameras.main.shake(300, 0.01);
+      this.time.delayedCall(250, () => { this.resetLight(); this.drawLed(true); this.smoke(); });
+      this.tweens.add({ targets: this.lumi, x: 790, duration: 60, yoyo: true, repeat: 3 });
+    } else if (r.outcome === 'hot') {
+      this.lumi.setTint(0xff8080);
+      this.tweens.add({ targets: this.lumi, angle: 6, duration: 80, yoyo: true, repeat: 3, onComplete: () => this.lumi.clearTint().setAngle(0) });
+    }
+    this.say(t('out')[r.outcome]);
+    store(this.save);
+    this.time.delayedCall(700, () => {
+      this.busy = false;
+      if (this.tries <= 0) return this.lose();
+      this.refresh();
+    });
+    this.refresh();
+  }
+
+  smoke() {
+    for (let i = 0; i < 8; i++) {
+      const p = this.add.rectangle(C.right + Phaser.Math.Between(-10, 10), C.ledY, 10, 10, 0x94b0c2, 0.9);
+      this.tweens.add({ targets: p, y: C.ledY - 70 - Math.random() * 40, x: p.x + Phaser.Math.Between(-30, 30), alpha: 0, scale: 2.5, duration: 900, delay: i * 60, onComplete: () => p.destroy() });
+    }
+  }
+
+  capture() {
+    const perfect = this.hintLevel === 0;
+    this.save.team.push({ species: 'lumi', color: this.enc.color, at: Date.now() });
+    if (perfect) this.save.stats.stars++;
+    store(this.save);
+    this.bob.stop();
+    for (let i = 0; i < 14; i++) {
+      const s = this.add.image(this.lumi.x, this.lumi.y, 'spark').setScale(4);
+      const a = (i / 14) * Math.PI * 2;
+      this.tweens.add({ targets: s, x: s.x + Math.cos(a) * 140, y: s.y + Math.sin(a) * 140, alpha: 0, duration: 700, onComplete: () => s.destroy() });
+    }
+    this.tweens.add({
+      targets: this.lumi, scale: 6, duration: 400, yoyo: true,
+      onComplete: () => this.tweens.add({ targets: this.lumi, x: this.ohmito.x, y: this.ohmito.y, scale: 0, duration: 500, ease: 'Back.in' }),
+    });
+    this.tweens.add({ targets: this.ohmito, y: 280, duration: 150, yoyo: true, repeat: 3, delay: 1000 });
+    this.say(t('out').capture + (perfect ? ' ' + t('perfect') : ''));
+    this.finish();
+  }
+
+  lose() {
+    this.tweens.add({ targets: this.lumi, alpha: 0, x: 900, duration: 600 });
+    this.say(t('fled'));
+    this.finish();
+  }
+
+  flee() {
+    if (this.busy || this.finished) return;
+    this.say(t('fledByChoice'));
+    this.finish();
+  }
+
+  hint() {
+    if (this.busy || this.finished) return;
+    if (this.hintLevel >= 3) { this.say(t('noMoreHints'), true); this.hintLevel = 4; this.refresh(); return; }
+    const h = hintNumbers(this.enc);
+    this.say(t('hints', h)[this.hintLevel], true);
+    this.hintLevel++;
+    this.save.stats.hints++;
+    store(this.save);
+    this.refresh();
+  }
+
+  finish() {
+    this.finished = true;
+    this.finishedAt = this.time.now;
+    this.more.setVisible(true);
+    this.refresh();
+  }
+
+  exit() {
+    if (this.exiting) return;
+    this.exiting = true;
+    this.registry.set('save', this.save);
+    this.cameras.main.fadeOut(250, 26, 28, 44);
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      this.scene.wake('World');
+      this.scene.wake('UI');
+      this.scene.stop();
+    });
+  }
+
+  update(time, delta) {
+    if (!this.flowSpeed) return;
+    this.flowT = (this.flowT + (delta / 1000) * this.flowSpeed) % 1;
+    this.dots.forEach((d, i) => {
+      const p = this.path.getPoint((this.flowT + i / this.dots.length) % 1);
+      if (p) d.setPosition(p.x, p.y);
+    });
+    if (this.lit > 0) this.ledGlow.setScale(1 + Math.sin(time / 120) * 0.06 * this.lit);
+  }
+}

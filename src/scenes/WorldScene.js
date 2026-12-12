@@ -1,0 +1,157 @@
+import Phaser from 'phaser';
+import { t } from '../i18n.js';
+import { store } from '../save.js';
+import { MAP, MAP_W, MAP_H, VOLTA_POS, START_POS } from '../data/map.js';
+import { TILE_KEYS, SOLID } from '../sprites.js';
+import { makeEncounter } from '../logic.js';
+
+const T = 16;
+const STEP_MS = 150;
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+export class WorldScene extends Phaser.Scene {
+  constructor() { super('World'); }
+
+  create() {
+    const idx = this.registry.get('tileIndex');
+    const data = MAP.map((row) => [...row].map((ch) => idx[TILE_KEYS[ch] || 'grass']));
+    const map = this.make.tilemap({ data, tileWidth: T, tileHeight: T });
+    const tiles = map.addTilesetImage('tiles', 'tiles', T, T, 0, 0);
+    map.createLayer(0, tiles, 0, 0);
+
+    this.save = this.registry.get('save');
+    const pos = this.save.pos && !this.blocked(this.save.pos.x, this.save.pos.y) ? this.save.pos : START_POS;
+    this.tile = { ...pos };
+    this.facing = 'down';
+    this.player = this.add.sprite(0, 0, 'player-down-0').setOrigin(0.5, 0.75).setDepth(10);
+    this.placePlayer();
+
+    this.volta = this.add.sprite(VOLTA_POS.x * T + 8, VOLTA_POS.y * T + 12, 'volta').setOrigin(0.5, 0.75).setDepth(9);
+    this.tweens.add({ targets: this.volta, y: this.volta.y - 1, duration: 500, yoyo: true, repeat: -1 });
+    // a "!" bubble over Profe Volta until the player talks to him
+    this.bang = this.add.text(VOLTA_POS.x * T + 8, VOLTA_POS.y * T - 10, '!', { fontFamily: 'monospace', fontSize: '12px', color: '#f7e26b', stroke: '#1a1c2c', strokeThickness: 3 }).setOrigin(0.5).setDepth(11).setResolution(4);
+    this.tweens.add({ targets: this.bang, y: this.bang.y - 3, duration: 350, yoyo: true, repeat: -1 });
+    this.bang.setVisible(this.save.mission !== 'done');
+
+    const cam = this.cameras.main;
+    cam.setZoom(3).setBounds(0, 0, MAP_W * T, MAP_H * T).startFollow(this.player, true, 0.2, 0.2);
+    cam.fadeIn(300, 26, 28, 44);
+
+    this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,ENTER,Z');
+    this.moving = false;
+    this.warnedGrass = false;
+    this.events.on('wake', (sys, result) => this.afterEncounter(result));
+  }
+
+  get ui() { return this.scene.get('UI'); }
+
+  placePlayer() { this.player.setPosition(this.tile.x * T + 8, this.tile.y * T + 12); }
+
+  charAt(x, y) { return (MAP[y] || '')[x] || 'T'; }
+
+  blocked(x, y) {
+    if (x === VOLTA_POS.x && y === VOLTA_POS.y) return true;
+    return SOLID.has(this.charAt(x, y));
+  }
+
+  update(time) {
+    const ui = this.ui;
+    if (!ui || !ui.touch || ui.dialogOpen || this.moving || this.inEncounter) return;
+    const k = this.keys;
+    const touch = ui.touch;
+
+    if ((Phaser.Input.Keyboard.JustDown(k.SPACE) || Phaser.Input.Keyboard.JustDown(k.ENTER) || Phaser.Input.Keyboard.JustDown(k.Z) || touch.a)
+        && time - ui.closedAt > 250) {
+      touch.a = false;
+      return this.interact();
+    }
+    touch.a = false;
+
+    let dir = null;
+    if (k.UP.isDown || k.W.isDown || touch.up) dir = 'up';
+    else if (k.DOWN.isDown || k.S.isDown || touch.down) dir = 'down';
+    else if (k.LEFT.isDown || k.A.isDown || touch.left) dir = 'left';
+    else if (k.RIGHT.isDown || k.D.isDown || touch.right) dir = 'right';
+    if (dir) this.step(dir);
+  }
+
+  face(dir, frame = 0) {
+    this.facing = dir;
+    const tex = dir === 'left' || dir === 'right' ? 'side' : dir;
+    this.player.setTexture(`player-${tex}-${frame}`).setFlipX(dir === 'left');
+  }
+
+  step(dir) {
+    const [dx, dy] = DIRS[dir];
+    const nx = this.tile.x + dx, ny = this.tile.y + dy;
+    this.face(dir);
+    if (this.blocked(nx, ny)) return;
+    this.moving = true;
+    this.tile = { x: nx, y: ny };
+    this.face(dir, 1);
+    this.tweens.add({
+      targets: this.player, x: nx * T + 8, y: ny * T + 12, duration: STEP_MS,
+      onComplete: () => { this.face(dir, 0); this.moving = false; this.arrived(); },
+    });
+  }
+
+  arrived() {
+    this.save.pos = { ...this.tile };
+    store(this.save);
+    if (this.charAt(this.tile.x, this.tile.y) !== ',') return;
+    if (this.save.mission === 'none') {
+      if (!this.warnedGrass) { this.warnedGrass = true; this.ui.say(t('grassBefore'), null); }
+      return;
+    }
+    if (Math.random() < 0.16) this.startEncounter();
+  }
+
+  interact() {
+    const [dx, dy] = DIRS[this.facing];
+    const x = this.tile.x + dx, y = this.tile.y + dy;
+    const ch = this.charAt(x, y);
+    if (x === VOLTA_POS.x && y === VOLTA_POS.y) return this.talkVolta();
+    if (ch === 's') return this.ui.say(t('signText'), null);
+    if (ch === 'D') return this.ui.say(t('doorClosed'), null);
+    if (ch === 'P') return this.ui.say(t('labClosed'), null);
+  }
+
+  talkVolta() {
+    // Volta turns to face the player
+    this.volta.setFlipX(this.tile.x < VOLTA_POS.x);
+    const s = this.save;
+    if (s.mission === 'none') {
+      this.ui.say(t('voltaIntro'), 'volta-portrait', () => {
+        s.mission = 'catchLumi';
+        store(s);
+        this.ui.refreshHud();
+      });
+    } else if (s.team.length === 0) {
+      this.ui.say(t('voltaWaiting'), 'volta-portrait');
+    } else {
+      this.ui.say(t('voltaDone', s.team.length), 'volta-portrait', () => {
+        s.mission = 'done';
+        store(s);
+        this.bang.setVisible(false);
+        this.ui.refreshHud();
+      });
+    }
+  }
+
+  startEncounter() {
+    this.inEncounter = true;
+    const cam = this.cameras.main;
+    cam.flash(250, 247, 226, 107);
+    this.time.delayedCall(300, () => {
+      this.scene.sleep('UI');
+      this.scene.sleep();
+      this.scene.launch('Encounter', makeEncounter());
+    });
+  }
+
+  afterEncounter() {
+    this.inEncounter = false;
+    this.save = this.registry.get('save');
+    this.cameras.main.fadeIn(250, 26, 28, 44);
+  }
+}

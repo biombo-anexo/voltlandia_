@@ -1,0 +1,107 @@
+import Phaser from 'phaser';
+import { t } from '../i18n.js';
+import { txt } from '../ui.js';
+
+// Overlay on top of the world: mission HUD, dialog box, touch controls.
+export class UIScene extends Phaser.Scene {
+  constructor() { super('UI'); }
+
+  create() {
+    this.touch = { up: false, down: false, left: false, right: false, a: false };
+    this.registry.set('touch', this.touch);
+    this.dialogOpen = false;
+    this.closedAt = 0;
+
+    // HUD
+    const hudBg = this.add.rectangle(12, 12, 330, 64, 0x1a1c2c, 0.8).setOrigin(0).setStrokeStyle(2, 0x566c86);
+    this.missionText = txt(this, 24, 18, '', 20, '#f7e26b');
+    this.teamText = txt(this, 24, 44, '', 20, '#f4f4f4');
+    this.hud = [hudBg, this.missionText, this.teamText];
+    this.refreshHud();
+
+    // Dialog box
+    this.box = this.add.container(20, 392).setVisible(false);
+    const bg = this.add.rectangle(0, 0, 920, 132, 0xf4f4f4).setOrigin(0).setStrokeStyle(6, 0x1a1c2c);
+    this.portrait = this.add.image(70, 66, 'volta-portrait').setScale(3);
+    this.dialogText = txt(this, 140, 18, '', 26, '#1a1c2c', { wordWrap: { width: 760 }, lineSpacing: 6 });
+    this.arrow = txt(this, 890, 100, '▼', 22, '#b13e53');
+    this.tweens.add({ targets: this.arrow, y: 106, duration: 400, yoyo: true, repeat: -1 });
+    this.box.add([bg, this.portrait, this.dialogText, this.arrow]);
+    bg.setInteractive().on('pointerdown', () => this.advance());
+
+    this.input.keyboard.on('keydown-SPACE', () => this.advance());
+    this.input.keyboard.on('keydown-ENTER', () => this.advance());
+    this.input.keyboard.on('keydown-Z', () => this.advance());
+
+    if (this.sys.game.device.input.touch) this.makeTouchControls();
+    this.events.on('wake', () => this.refreshHud());
+  }
+
+  refreshHud() {
+    const save = this.registry.get('save');
+    this.missionText.setText(save.mission === 'done' ? t('hudMissionDone') : t('hudMission'));
+    this.teamText.setText(`${t('hudTeam', save.team.length)}   ★ ${save.stats.stars}`);
+    this.hud.forEach((o) => o.setVisible(save.mission !== 'none'));
+  }
+
+  /** Show lines one by one. portrait: texture key or null. */
+  say(lines, portrait, done) {
+    this.lines = [...lines];
+    this.onDone = done;
+    this.dialogOpen = true;
+    this.box.setVisible(true);
+    this.portrait.setVisible(!!portrait);
+    if (portrait) this.portrait.setTexture(portrait);
+    this.dialogText.setX(portrait ? 140 : 30).setWordWrapWidth(portrait ? 740 : 860);
+    this.next();
+  }
+
+  next() {
+    const line = this.lines.shift();
+    this.full = line;
+    this.shown = 0;
+    this.dialogText.setText('');
+    this.arrow.setVisible(false);
+    if (this.typer) this.typer.remove();
+    this.typer = this.time.addEvent({
+      delay: 18, repeat: line.length - 1,
+      callback: () => {
+        this.shown++;
+        this.dialogText.setText(line.slice(0, this.shown));
+        if (this.shown >= line.length) this.arrow.setVisible(true);
+      },
+    });
+  }
+
+  advance() {
+    if (!this.dialogOpen) return;
+    if (this.shown < this.full.length) { // finish the line instantly
+      this.typer.remove();
+      this.shown = this.full.length;
+      this.dialogText.setText(this.full);
+      this.arrow.setVisible(true);
+      return;
+    }
+    if (this.lines.length) return this.next();
+    this.dialogOpen = false;
+    this.closedAt = this.time.now;
+    this.box.setVisible(false);
+    const cb = this.onDone; this.onDone = null;
+    if (cb) cb();
+  }
+
+  makeTouchControls() {
+    const mk = (x, y, label, key, size = 64) => {
+      const b = this.add.rectangle(x, y, size, size, 0xf4f4f4, 0.25).setStrokeStyle(3, 0xf4f4f4, 0.6).setInteractive();
+      txt(this, x, y, label, 30, '#f4f4f4').setOrigin(0.5).setAlpha(0.8);
+      const on = () => {
+        if (key === 'a') { if (this.dialogOpen) this.advance(); else this.touch.a = true; return; }
+        this.touch[key] = true;
+      };
+      const off = () => { if (key !== 'a') this.touch[key] = false; };
+      b.on('pointerdown', on).on('pointerup', off).on('pointerout', off);
+    };
+    mk(110, 380, '▲', 'up'); mk(110, 500, '▼', 'down'); mk(50, 440, '◀', 'left'); mk(170, 440, '▶', 'right');
+    mk(880, 450, 'A', 'a', 84);
+  }
+}
