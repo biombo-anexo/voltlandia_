@@ -37,9 +37,9 @@ test('divider', () => {
   near(d.vout, 8);
 });
 
-test('LED with 330 Ω on 5 V, Vf 2 V: about 8.8 mA, on, not burnt', () => {
+test('LED with 330 Ω on 5 V, Vf 2 V: about 9.1 mA, on, not burnt', () => {
   const c = ledCircuit({ volts: 5, ohms: 330, vf: 2 });
-  near(c.amps, 3 / 340, 1e-6);
+  near(c.amps, 3 / 330, 1e-6); // ideal LED: (V - Vf) / R, as taught in class
   assert.equal(c.ledOn, true);
   assert.equal(c.burnt, false);
 });

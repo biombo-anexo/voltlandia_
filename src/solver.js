@@ -1,9 +1,9 @@
 // Voltlandia DC circuit solver.
 // Modified nodal analysis (MNA) for resistors, voltage sources and LEDs.
 // Node 0 is ground. LEDs are piecewise-linear: off (open) below Vf,
-// on (Vf source + small series resistance) above. States are iterated until stable.
+// on (ideal Vf source) above. States are iterated until stable.
 
-const LED_RS = 10; // ohms, series resistance of a conducting LED
+const LED_RS = 0; // ideal LED: drops exactly Vf when on, so I = (V - Vf) / R as taught in class
 
 function solveLinear(A, b) {
   const n = b.length;

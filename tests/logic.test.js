@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEncounter, judge, goodResistors, bestResistor, hintNumbers, RESISTORS, LUMI_COLORS } from '../src/logic.js';
+import { ledCircuit } from '../src/solver.js';
 
 test('every possible encounter can be captured', () => {
   for (const color of Object.keys(LUMI_COLORS)) {
@@ -36,4 +37,11 @@ test('encounters are random but valid', () => {
     assert.equal(e.vf, LUMI_COLORS[e.color].vf);
   }
   assert.ok(RESISTORS.includes(470) && RESISTORS.includes(10000));
+});
+
+test('hint math and the game agree: 9 V red with 470 ohms gives 7/470 A', () => {
+  const enc = { volts: 9, vf: 2.0, color: 'red' };
+  const r = ledCircuit({ volts: enc.volts, ohms: 470, vf: enc.vf });
+  const h = hintNumbers(enc);
+  assert.ok(Math.abs(r.amps - h.spare / 470) < 1e-9);
 });
