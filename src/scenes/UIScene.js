@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
 import { t } from '../i18n.js';
+import { speciesCounts } from '../logic.js';
 import { txt } from '../ui.js';
 import { blip, bindMute, isMuted, setMuted, jingle } from '../audio.js';
 import { VOICES, voiceForPortrait } from '../voices.js';
 import { openLessons } from './LessonScene.js';
 import { openBag } from './BagScene.js';
 import { makeMinimap } from '../minimap.js';
+import { Weather } from '../weather.js';
 import { padDirection, PAD } from '../dpad.js';
 import { touchpad } from '../touchpad.js';
 
@@ -18,6 +20,8 @@ export class UIScene extends Phaser.Scene {
     this.registry.set('touch', this.touch);
     this.dialogOpen = false;
     this.closedAt = 0;
+    // weather sits under everything else on this layer
+    this.weather = new Weather(this);
 
     // HUD
     const hudBg = this.add.rectangle(12, 12, 380, 64, 0x1a1c2c, 0.8).setOrigin(0).setStrokeStyle(2, 0x566c86);
@@ -77,7 +81,9 @@ export class UIScene extends Phaser.Scene {
   refreshHud() {
     const save = this.registry.get('save');
     this.missionText.setText(save.mission === 'done' ? t('hudMissionDone') : t('hudMission'));
-    this.teamText.setText(`${save.name ? save.name + '  ·  ' : ''}${t('hudTeam', save.team.length)}  ·  ★ ${save.stats.stars}`);
+    this.teamText.setText(`${save.name ? save.name + '  ·  ' : ''}${t('hudTeam', save.team.length, speciesCounts(save.team))}  ·  ★ ${save.stats.stars}`);
+    // the box grows with the text, so the name, the team and the stars always fit
+    this.hud[0].setSize(Math.max(380, Math.max(this.missionText.width, this.teamText.width) + 26), 64);
     this.hud.forEach((o) => o.setVisible(save.mission !== 'none'));
     if (this.minimap) this.minimap.setVisible(save.mission !== 'none');
     // the lessons and bag open once Profe Volta has introduced himself
@@ -87,6 +93,7 @@ export class UIScene extends Phaser.Scene {
   update() {
     const world = this.scene.get('World');
     if (this.minimap && world && world.tile && world.save) this.minimap.update(world);
+    if (world && world.zone) this.weather.set(world.zone);
   }
 
   /** A banner with the zone's name when the player walks into it. */

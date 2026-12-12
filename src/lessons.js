@@ -1,5 +1,5 @@
 // Profe Volta's lessons: the theory behind each puzzle (no Phaser here, so it can be tested).
-import { TARGET_AMPS, bestResistor, LUMI_COLORS, TUTORIAL_ENCOUNTER } from './logic.js';
+import { TARGET_AMPS, bestResistor, LUMI_COLORS, TUTORIAL_ENCOUNTER, vfTotal } from './logic.js';
 import { colorBands } from './solver.js';
 
 export const TOPICS = ['ohm', 'led', 'bands', 'series', 'any', 'cap'];
@@ -15,11 +15,13 @@ export const chargeFraction = (t, tauS) => 1 - Math.exp(-t / tauS);
 
 /** The numbers for the worked LED example, from the player's own circuit. */
 export function ledExample(enc = TUTORIAL_ENCOUNTER) {
-  const spare = +(enc.volts - enc.vf).toFixed(2);
+  const leds = enc.leds || 1;
+  const vf = +vfTotal(enc).toFixed(2);
+  const spare = +(enc.volts - vf).toFixed(2);
   const ideal = Math.round(spare / TARGET_AMPS);
   const best = bestResistor(enc);
   const amps = spare / best;
-  return { volts: enc.volts, vf: enc.vf, color: enc.color, spare, ideal, best, ma: +(amps * 1000).toFixed(1), watts: +(spare * amps).toFixed(3), bands: colorBands(best) };
+  return { volts: enc.volts, vf, vfEach: enc.vf, leds, color: enc.color, spare, ideal, best, ma: +(amps * 1000).toFixed(1), watts: +(spare * amps).toFixed(3), bands: colorBands(best) };
 }
 
 const BAND_NAMES = {
@@ -27,7 +29,14 @@ const BAND_NAMES = {
   en: { black: 'black', brown: 'brown', red: 'red', orange: 'orange', yellow: 'yellow', green: 'green', blue: 'blue', violet: 'violet', grey: 'grey', white: 'white', gold: 'gold', silver: 'silver' },
 };
 const DIGIT = ['black', 'brown', 'red', 'orange', 'yellow', 'green', 'blue', 'violet', 'grey', 'white'];
-const COLOR_NAME = { es: { red: 'rojo', green: 'verde', blue: 'azul' }, en: { red: 'red', green: 'green', blue: 'blue' } };
+const COLOR_NAME = {
+  es: { red: 'rojo', yellow: 'amarillo', green: 'verde', blue: 'azul', white: 'blanco', violet: 'violeta' },
+  en: { red: 'red', yellow: 'yellow', green: 'green', blue: 'blue', white: 'white', violet: 'violet' },
+};
+const COLOR_PLURAL = {
+  es: { red: 'rojos', yellow: 'amarillos', green: 'verdes', blue: 'azules', white: 'blancos', violet: 'violetas' },
+  en: COLOR_NAME.en,
+};
 
 /** Decimal comma in Spanish, point in English. */
 export function num(n, lang) {
@@ -48,7 +57,10 @@ export function lessons(lang = 'es', enc) {
   const zeros = DIGIT.indexOf(b3);
   const d12 = `${DIGIT.indexOf(b1)}${DIGIT.indexOf(b2)}`;
   const power = e.watts <= 0.2;
-  const vfList = Object.entries(LUMI_COLORS).map(([c, v]) => `${COLOR_NAME[lang][c]} ≈ ${n(v.vf.toFixed(1))} V`).join(', ');
+  const vfList = Object.entries(LUMI_COLORS).map(([c, v]) => `• ${COLOR_NAME[lang][c]} ≈ ${n(v.vf.toFixed(1))} V`).join('\n');
+  // the worked example, for one LED or for two in series
+  const ledsEs = e.leds > 1 ? `dos LEDs ${COLOR_PLURAL.es[e.color]} de ${n(e.vfEach)} V en serie (${n(e.vfEach)} + ${n(e.vfEach)} = ${n(e.vf)} V)` : `LED ${COLOR_NAME.es[e.color]} de ${n(e.vf)} V`;
+  const ledsEn = e.leds > 1 ? `two ${COLOR_NAME.en[e.color]} ${n(e.vfEach)} V LEDs in series (${n(e.vfEach)} + ${n(e.vfEach)} = ${n(e.vf)} V)` : `a ${COLOR_NAME.en[e.color]} ${n(e.vf)} V LED`;
 
   if (lang === 'es') return [
     { id: 'ohm', title: 'Ley de Ohm', pages: [
@@ -57,9 +69,10 @@ export function lessons(lang = 'es', enc) {
       { diagram: 'ohm', text: 'Ejemplo: batería de 9 V y resistencia de 450 Ω.\n\nI = 9 ÷ 450 = 0,02 A = 20 mA\n\nSi pones 900 Ω (el doble de freno), la corriente baja a la mitad: 10 mA.\n\nDoble resistencia, mitad de corriente.' },
     ] },
     { id: 'led', title: 'Resistencia para un LED', pages: [
-      { diagram: 'led', text: `Un LED no frena la corriente por sí solo. Pasado su voltaje de encendido (Vf), la corriente se dispara y se quema.\n\nPor eso siempre va con una resistencia en serie que limita la corriente.\n\nVf típicos: ${vfList}. En la vida real míralos en la hoja de datos.` },
+      { diagram: 'led', text: `Un LED no frena la corriente por sí solo. Pasado su voltaje de encendido (Vf), la corriente se dispara y se quema.\n\nPor eso siempre va con una resistencia en serie que limita la corriente.\n\nEl Vf depende del color: más energía tiene la luz, más voltaje pide.` },
+      { diagram: 'led', text: `Vf típicos por color:\n\n${vfList}\n\nEn la vida real míralos en la hoja de datos.` },
       { diagram: 'led', text: 'La receta en 3 pasos:\n\n1. Voltaje que le queda a la resistencia:\n   V_R = V_batería − Vf\n2. Elige la corriente: entre 10 y 20 mA.\n   Aquí usamos 15 mA.\n3. Calcula: R = V_R ÷ I' },
-      { diagram: 'led', text: `Con ${enc ? 'tu circuito' : 'un ejemplo'}: batería de ${e.volts} V y LED ${COLOR_NAME.es[e.color]} de ${n(e.vf)} V.\n\n1. V_R = ${e.volts} − ${n(e.vf)} = ${n(e.spare)} V\n2. I = 15 mA = 0,015 A\n3. R = ${n(e.spare)} ÷ 0,015 ≈ ${e.ideal} Ω\n\n${e.ideal} Ω no se vende. El valor comercial más cercano es ${e.best} Ω, y con él pasan ${n(e.ma)} mA.` },
+      { diagram: 'led', text: `Con ${enc ? 'tu circuito' : 'un ejemplo'}: batería de ${e.volts} V y ${ledsEs}.\n\n1. V_R = ${e.volts} − ${n(e.vf)} = ${n(e.spare)} V\n2. I = 15 mA = 0,015 A\n3. R = ${n(e.spare)} ÷ 0,015 ≈ ${e.ideal} Ω\n\n${e.ideal} Ω no se vende. El valor comercial más cercano es ${e.best} Ω, y con él pasan ${n(e.ma)} mA.` },
       { diagram: 'led', text: `Si dudas entre dos valores comerciales, elige el más alto: pasa un poco menos de corriente y el LED dura más.\n\nRevisa también la potencia que calienta la resistencia:\nP = V_R × I = ${n(e.spare)} × ${n(+(e.ma / 1000).toFixed(4))} ≈ ${n(e.watts)} W\n\n${power ? 'Una resistencia común de 1/4 W (0,25 W) aguanta de sobra.' : 'Pasa de 0,2 W: usa una de 1/2 W.'}` },
     ] },
     { id: 'bands', title: 'Código de colores', pages: [
@@ -72,6 +85,7 @@ export function lessons(lang = 'es', enc) {
       { diagram: 'series', text: 'En serie (una detrás de otra) pasa la misma corriente por todas, y las resistencias se suman:\n\nRt = R1 + R2\n\nEjemplo: 100 Ω + 220 Ω = 320 Ω.\n\nEl voltaje se reparte: la más grande se queda con más.' },
       { diagram: 'parallel', text: 'En paralelo (lado a lado) todas tienen el mismo voltaje, y la corriente se reparte:\n\n1/Rt = 1/R1 + 1/R2\nCon dos: Rt = (R1 × R2) ÷ (R1 + R2)\n\nEjemplo: 100 Ω con 100 Ω = 50 Ω.\n\nEl total siempre es menor que la más pequeña.' },
       { diagram: 'series', text: 'Dos resistencias en serie forman un divisor de voltaje:\n\nV_salida = V_entrada × R2 ÷ (R1 + R2)\n\nEjemplo: 9 V con R1 = R2 = 1 kΩ dan 4,5 V en el punto del medio.\n\nAsí se leen muchos sensores con un Arduino.' },
+      { diagram: 'series', text: 'LEDs en serie, como un Gemelux: la misma corriente pasa por los dos y sus voltajes se suman.\n\nVf total = Vf1 + Vf2\n\nEjemplo: dos LEDs azules de 3 V con 12 V.\nV_R = 12 − 6 = 6 V\nR = 6 ÷ 0,015 = 400 Ω → 390 Ω\n\nUna sola resistencia basta para los dos.' },
     ] },
     { id: 'any', title: 'Cualquier circuito', pages: [
       { diagram: 'mixed', text: 'Dos reglas de Kirchhoff sirven para cualquier circuito:\n\n• Nodos: la corriente que entra a un punto es igual a la que sale.\n• Mallas: en una vuelta cerrada, lo que sube la batería es lo que bajan las resistencias y los LEDs.' },
@@ -93,9 +107,10 @@ export function lessons(lang = 'es', enc) {
       { diagram: 'ohm', text: 'Example: a 9 V battery and a 450 Ω resistor.\n\nI = 9 ÷ 450 = 0.02 A = 20 mA\n\nWith 900 Ω (twice the resistance), the current drops by half: 10 mA.\n\nDouble the resistance, half the current.' },
     ] },
     { id: 'led', title: 'Resistor for an LED', pages: [
-      { diagram: 'led', text: `An LED doesn't limit its own current. Past its turn-on voltage (Vf), the current shoots up and it burns.\n\nThat's why it always goes with a resistor in series that limits the current.\n\nTypical Vf: ${vfList}. For real parts, check the datasheet.` },
+      { diagram: 'led', text: `An LED doesn't limit its own current. Past its turn-on voltage (Vf), the current shoots up and it burns.\n\nThat's why it always goes with a resistor in series that limits the current.\n\nVf depends on the colour: the more energy the light has, the more voltage it needs.` },
+      { diagram: 'led', text: `Typical Vf by colour:\n\n${vfList}\n\nFor real parts, check the datasheet.` },
       { diagram: 'led', text: 'The recipe in 3 steps:\n\n1. Voltage left for the resistor:\n   V_R = V_battery − Vf\n2. Pick the current: between 10 and 20 mA.\n   Here we use 15 mA.\n3. Work it out: R = V_R ÷ I' },
-      { diagram: 'led', text: `With ${enc ? 'your circuit' : 'an example'}: a ${e.volts} V battery and a ${COLOR_NAME.en[e.color]} ${n(e.vf)} V LED.\n\n1. V_R = ${e.volts} − ${n(e.vf)} = ${n(e.spare)} V\n2. I = 15 mA = 0.015 A\n3. R = ${n(e.spare)} ÷ 0.015 ≈ ${e.ideal} Ω\n\nNobody sells ${e.ideal} Ω. The closest standard value is ${e.best} Ω, which lets ${n(e.ma)} mA through.` },
+      { diagram: 'led', text: `With ${enc ? 'your circuit' : 'an example'}: a ${e.volts} V battery and ${ledsEn}.\n\n1. V_R = ${e.volts} − ${n(e.vf)} = ${n(e.spare)} V\n2. I = 15 mA = 0.015 A\n3. R = ${n(e.spare)} ÷ 0.015 ≈ ${e.ideal} Ω\n\nNobody sells ${e.ideal} Ω. The closest standard value is ${e.best} Ω, which lets ${n(e.ma)} mA through.` },
       { diagram: 'led', text: `If you're torn between two standard values, take the higher one: a bit less current and the LED lasts longer.\n\nAlso check the power that heats the resistor:\nP = V_R × I = ${n(e.spare)} × ${n(+(e.ma / 1000).toFixed(4))} ≈ ${n(e.watts)} W\n\n${power ? 'A common 1/4 W (0.25 W) resistor handles it easily.' : "That's over 0.2 W: use a 1/2 W resistor."}` },
     ] },
     { id: 'bands', title: 'Colour code', pages: [
@@ -108,6 +123,7 @@ export function lessons(lang = 'es', enc) {
       { diagram: 'series', text: 'In series (one after another) the same current flows through all of them, and the resistances add up:\n\nRt = R1 + R2\n\nExample: 100 Ω + 220 Ω = 320 Ω.\n\nThe voltage is shared: the bigger one takes more.' },
       { diagram: 'parallel', text: 'In parallel (side by side) they all get the same voltage, and the current is shared:\n\n1/Rt = 1/R1 + 1/R2\nWith two: Rt = (R1 × R2) ÷ (R1 + R2)\n\nExample: 100 Ω with 100 Ω = 50 Ω.\n\nThe total is always smaller than the smallest one.' },
       { diagram: 'series', text: 'Two resistors in series make a voltage divider:\n\nV_out = V_in × R2 ÷ (R1 + R2)\n\nExample: 9 V with R1 = R2 = 1 kΩ gives 4.5 V at the middle point.\n\nThat\'s how many sensors are read with an Arduino.' },
+      { diagram: 'series', text: 'LEDs in series, like a Gemelux: the same current flows through both and their voltages add up.\n\nTotal Vf = Vf1 + Vf2\n\nExample: two 3 V blue LEDs on 12 V.\nV_R = 12 − 6 = 6 V\nR = 6 ÷ 0.015 = 400 Ω → 390 Ω\n\nOne resistor is enough for both.' },
     ] },
     { id: 'any', title: 'Any circuit', pages: [
       { diagram: 'mixed', text: "Two Kirchhoff rules work for any circuit:\n\n• Nodes: the current flowing into a point equals the current flowing out.\n• Loops: around any closed loop, what the battery raises is what the resistors and LEDs drop." },

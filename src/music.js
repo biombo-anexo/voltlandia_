@@ -56,4 +56,20 @@ export const SONGS = {
       kick: { wave: 'kick', gain: 0.5, notes: bars(...Array(8).fill('x . x . x . x .')) },
     },
   },
+  // Cueva Tesla: slow and echoing, D minor; the lead answers itself like an echo off the rock
+  cave: {
+    bpm: 84, stepsPerBar: 8, volume: 0.16,
+    voices: {
+      lead: { wave: 'pulse25', gain: 0.26, notes: bars(
+        'D5 - . A4 . D5 . A4', 'F5 - . C5 . F5 . C5', 'E5 - . A4 . E5 . C#5', 'D5 - - - . . A4 .',
+        'Bb4 - . F4 . Bb4 . D5', 'C5 - . G4 . C5 . E5', 'A4 - . E4 . A4 . C#5', 'D5 - - - . . . .') },
+      echo: { wave: 'pulse25', gain: 0.11, notes: bars(
+        '. . D5 - . A4 . D5', '. . F5 - . C5 . F5', '. . E5 - . A4 . E5', '. . D5 - . . . .',
+        '. . Bb4 - . F4 . Bb4', '. . C5 - . G4 . C5', '. . A4 - . E4 . A4', '. . D5 - . . . .') },
+      bass: { wave: 'triangle', gain: 0.6, notes: bars(
+        'D2 - - - - - - -', 'F2 - - - - - - -', 'A2 - - - - - - -', 'D2 - - - - - - -',
+        'Bb1 - - - - - - -', 'C2 - - - - - - -', 'A1 - - - - - - -', 'D2 - - - - - - -') },
+      drip: { wave: 'noise', gain: 0.05, notes: bars(...Array(4).fill('. . . . . x . .'), ...Array(4).fill('. x . . . . . .')) },
+    },
+  },
 };

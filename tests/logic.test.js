@@ -49,7 +49,7 @@ test('hint math and the game agree: 9 V red with 470 ohms gives 7/470 A', () => 
 import { TUTORIAL_ENCOUNTER, needsTutorial } from '../src/logic.js';
 
 test('tutorial encounter is a red Lumi on 9 V that the default 1 kΩ leaves dim', () => {
-  assert.deepEqual(TUTORIAL_ENCOUNTER, { species: 'lumi', color: 'red', volts: 9, vf: 2.0 });
+  assert.deepEqual(TUTORIAL_ENCOUNTER, { species: 'lumi', color: 'red', volts: 9, vf: 2.0, leds: 1, zone: 'town' });
   assert.equal(judge(TUTORIAL_ENCOUNTER, 1000).outcome, 'dim');
   assert.equal(bestResistor(TUTORIAL_ENCOUNTER), 470);
 });
@@ -58,4 +58,48 @@ test('tutorial runs only before the first Lumi and only once', () => {
   assert.equal(needsTutorial({ team: [] }), true);
   assert.equal(needsTutorial({ team: [], tutorialDone: true }), false);
   assert.equal(needsTutorial({ team: [{ species: 'lumi' }] }), false);
+});
+
+import { SPECIES, SPECIES_IDS, ZONE_SPAWNS, vfTotal, texOf, speciesCounts, LUMI_COLORS as COLORS6, RESISTORS as RS } from '../src/logic.js';
+import { ZONE_IDS as ZONES } from '../src/data/map.js';
+
+test('there are six kinds of Spark and each one lives somewhere', () => {
+  assert.equal(SPECIES_IDS.length, 6);
+  const found = new Set();
+  for (const zone of ZONES) for (const [sp, color] of ZONE_SPAWNS[zone].kinds) {
+    found.add(sp);
+    assert.ok(SPECIES[sp].colors.includes(color), `${sp} can be ${color}`);
+    assert.ok(COLORS6[color], `${color} is a known colour`);
+  }
+  assert.deepEqual([...found].sort(), [...SPECIES_IDS].sort());
+});
+
+test('every wild Spark in every zone can be caught with some resistor', () => {
+  for (const zone of ZONES) for (let i = 0; i < 60; i++) {
+    let seed = i * 7919 + zone.length;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const enc = makeEncounter(rnd, zone);
+    assert.equal(enc.zone, zone);
+    assert.ok(RS.some((r) => judge(enc, r).outcome === 'capture'), `${zone} ${enc.species} ${enc.color} ${enc.volts} V`);
+    assert.equal(judge(enc, bestResistor(enc)).outcome, 'capture');
+  }
+});
+
+test('a Gemelux has two LEDs in series, so their voltages add up', () => {
+  const enc = { species: 'gemelux', color: 'blue', volts: 12, vf: 3.0, leds: 2 };
+  assert.equal(vfTotal(enc), 6);
+  assert.equal(bestResistor(enc), 390);
+  const h = hintNumbers(enc);
+  assert.equal(h.vf, 6);
+  assert.equal(h.vfEach, 3);
+  assert.equal(h.spare, 6);
+  // on 9 V, the resistor for a single blue LED (390 Ω) leaves the pair too dim: you have to count both
+  assert.equal(judge({ ...enc, volts: 9 }, 390).outcome, 'dim');
+});
+
+test('textures and counts know the species', () => {
+  assert.equal(texOf({ color: 'red' }), 'lumi-red');
+  assert.equal(texOf({ species: 'zaplet', color: 'white' }, true), 'zaplet-white-glow');
+  assert.deepEqual(speciesCounts([{ color: 'red' }, { species: 'gemelux', color: 'blue' }]),
+    { lumi: 1, sparkfly: 0, bloomled: 0, gemelux: 1, zaplet: 0, crystalux: 0 });
 });

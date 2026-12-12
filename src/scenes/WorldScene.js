@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { t } from '../i18n.js';
 import { store } from '../save.js';
-import { MAP, MAP_W, MAP_H, VOLTA_POS, START_POS, SIGNS, zoneAt, reveal } from '../data/map.js';
-import { TILE_KEYS, SOLID } from '../sprites.js';
-import { makeEncounter, needsTutorial, TUTORIAL_ENCOUNTER, followerOf } from '../logic.js';
+import { MAP, MAP_W, MAP_H, CAVE, CAVE_W, CAVE_H, CAVE_OY, CAVE_ARRIVE, WORLD_ARRIVE, VOLTA_POS, START_POS, SIGNS, zoneAt, reveal, charAt, areaOf } from '../data/map.js';
+import { TILE_KEYS, SOLID, ENCOUNTER } from '../sprites.js';
+import { makeEncounter, needsTutorial, TUTORIAL_ENCOUNTER, followerOf, texOf } from '../logic.js';
 import { playMusic } from '../audio.js';
 
 const T = 16;
@@ -15,10 +15,24 @@ export class WorldScene extends Phaser.Scene {
 
   create() {
     const idx = this.registry.get('tileIndex');
-    const data = MAP.map((row) => [...row].map((ch) => idx[TILE_KEYS[ch] || 'grass']));
-    const map = this.make.tilemap({ data, tileWidth: T, tileHeight: T });
-    const tiles = map.addTilesetImage('tiles', 'tiles', T, T, 0, 0);
-    map.createLayer(0, tiles, 0, 0);
+    const layer = (grid, oy) => {
+      const data = grid.map((row) => [...row].map((ch) => idx[TILE_KEYS[ch] || 'grass']));
+      const map = this.make.tilemap({ data, tileWidth: T, tileHeight: T });
+      const tiles = map.addTilesetImage('tiles', 'tiles', T, T, 0, 0);
+      return map.createLayer(0, tiles, 0, oy * T);
+    };
+    layer(MAP, 0);
+    // the cave lives below the world, out of the camera's sight until the player goes in
+    layer(CAVE, CAVE_OY);
+    // in the cave only a circle of light around the player is visible, and the crystals glow
+    this.dark = this.add.image(0, 0, 'dark').setDepth(20).setVisible(false);
+    CAVE.forEach((row, y) => [...row].forEach((c, x) => {
+      if (c !== 'K' && c !== 'g') return;
+      if (c === 'g' && (x + y) % 3) return;
+      const glow = this.add.image(x * T + 8, (y + CAVE_OY) * T + 8, 'glow').setDepth(21).setBlendMode(Phaser.BlendModes.ADD);
+      glow.setTint(c === 'K' ? 0xd8adff : 0x9fffd0).setAlpha(c === 'K' ? 0.85 : 0.5);
+      this.tweens.add({ targets: glow, alpha: glow.alpha * 0.45, duration: 900 + ((x * 7 + y * 13) % 700), yoyo: true, repeat: -1 });
+    }));
 
     this.save = this.registry.get('save');
     const pos = this.save.pos && !this.blocked(this.save.pos.x, this.save.pos.y) ? this.save.pos : START_POS;
@@ -42,22 +56,58 @@ export class WorldScene extends Phaser.Scene {
     this.bang.setVisible(this.save.mission !== 'done');
 
     const cam = this.cameras.main;
-    cam.setZoom(3).setBounds(0, 0, MAP_W * T, MAP_H * T).startFollow(this.player, true, 0.2, 0.2);
+    cam.setZoom(3).startFollow(this.player, true, 0.2, 0.2);
+    this.enterArea(areaOf(this.tile.y));
     cam.fadeIn(300, 26, 28, 44);
 
     this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,ENTER,Z');
     this.moving = false;
     this.warnedGrass = false;
-    this.events.on('wake', (sys, result) => { playMusic(this, 'town'); this.afterEncounter(result); });
+    this.events.on('wake', (sys, result) => { this.playAreaMusic(); this.afterEncounter(result); });
     this.events.on('resume', () => this.refreshFollower());
-    playMusic(this, 'town');
+  }
+
+  /** Set the camera, darkness and music for the world or the cave. */
+  enterArea(area) {
+    this.area = area;
+    const cam = this.cameras.main;
+    if (area === 'cave') cam.setBounds(0, CAVE_OY * T, CAVE_W * T, CAVE_H * T);
+    else cam.setBounds(0, 0, MAP_W * T, MAP_H * T);
+    this.dark.setVisible(area === 'cave');
+    this.playAreaMusic();
+    if (this.ui && this.ui.setArea) this.ui.setArea(area);
+  }
+
+  playAreaMusic() { playMusic(this, this.area === 'cave' ? 'cave' : 'town'); }
+
+  /** Go through the cave mouth or climb back out. */
+  warp(to) {
+    this.moving = true;
+    const cam = this.cameras.main;
+    cam.fadeOut(220, 0, 0, 0);
+    cam.once('camerafadeoutcomplete', () => {
+      this.tile = { ...to };
+      this.followerTile = { ...to };
+      this.placePlayer();
+      this.follower.setPosition(to.x * T + 8, to.y * T + 12).setAlpha(0);
+      this.face(this.area === 'cave' ? 'down' : 'down');
+      this.enterArea(areaOf(to.y));
+      cam.centerOn(this.player.x, this.player.y);
+      this.save.pos = { ...this.tile };
+      this.zone = zoneAt(to.x, to.y);
+      const isNew = this.explore();
+      store(this.save);
+      if (this.ui.showZone) this.ui.showZone(this.zone, !!isNew);
+      cam.fadeIn(260, 0, 0, 0);
+      this.moving = false;
+    });
   }
 
   get ui() { return this.scene.get('UI'); }
 
   placePlayer() { this.player.setPosition(this.tile.x * T + 8, this.tile.y * T + 12); }
 
-  charAt(x, y) { return (MAP[y] || '')[x] || 'T'; }
+  charAt(x, y) { return charAt(x, y); }
 
   blocked(x, y) {
     if (x === VOLTA_POS.x && y === VOLTA_POS.y) return true;
@@ -65,6 +115,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   update(time) {
+    if (this.dark.visible) this.dark.setPosition(this.player.x, this.player.y - 4);
     const ui = this.ui;
     if (!ui || !ui.touch || ui.dialogOpen || this.moving || this.inEncounter) return;
     const k = this.keys;
@@ -110,7 +161,8 @@ export class WorldScene extends Phaser.Scene {
   /** Reveal the minimap around the player and note new zones. Returns the zone if it is new. */
   explore() {
     const s = this.save;
-    s.seen = reveal(s.seen, this.tile.x, this.tile.y);
+    if (areaOf(this.tile.y) === 'cave') s.seenCave = reveal(s.seenCave, this.tile.x, this.tile.y - CAVE_OY, 4, 3, 'cave');
+    else s.seen = reveal(s.seen, this.tile.x, this.tile.y);
     if (!s.zones.includes(this.zone)) { s.zones.push(this.zone); return this.zone; }
     return null;
   }
@@ -123,7 +175,10 @@ export class WorldScene extends Phaser.Scene {
     const isNew = this.explore();
     store(this.save);
     if (changed && this.ui.showZone) this.ui.showZone(zone, !!isNew);
-    if (this.charAt(this.tile.x, this.tile.y) !== ',') return;
+    const here = this.charAt(this.tile.x, this.tile.y);
+    if (here === 'C') return this.warp(CAVE_ARRIVE);
+    if (here === 'X') return this.warp(WORLD_ARRIVE);
+    if (!ENCOUNTER.has(here)) return;
     if (this.save.mission === 'none') {
       if (!this.warnedGrass) { this.warnedGrass = true; this.ui.say(t('grassBefore'), null); }
       return;
@@ -136,7 +191,7 @@ export class WorldScene extends Phaser.Scene {
     const x = this.tile.x + dx, y = this.tile.y + dy;
     const ch = this.charAt(x, y);
     if (x === VOLTA_POS.x && y === VOLTA_POS.y) return this.talkVolta();
-    if (ch === 's') return this.ui.say(t('signText', SIGNS[`${x},${y}`]), null);
+    if (ch === 's' || ch === 'S') return this.ui.say(t('signText', SIGNS[`${x},${y}`]), null);
     if (ch === 'D') return this.ui.say(t('doorClosed'), null);
     if (ch === 'P') return this.ui.say(t('labClosed'), null);
   }
@@ -179,7 +234,7 @@ export class WorldScene extends Phaser.Scene {
     this.save = this.registry.get('save');
     const f = followerOf(this.save);
     if (!f) return this.follower.setVisible(false);
-    const tex = `lumi-${f.color}`;
+    const tex = texOf(f);
     if (!this.follower.visible || this.follower.texture.key !== tex) {
       this.follower.setTexture(tex).setVisible(true);
       if (this.followerTile.x === this.tile.x && this.followerTile.y === this.tile.y) this.follower.setAlpha(0);

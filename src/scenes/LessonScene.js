@@ -3,6 +3,7 @@ import { t, getLang } from '../i18n.js';
 import { txt, button, TITLE } from '../ui.js';
 import { lessons, TOPICS, ledExample } from '../lessons.js';
 import { colorBands } from '../solver.js';
+import { LUMI_COLORS } from '../logic.js';
 import { babble } from '../audio.js';
 
 const BAND_HEX = {
@@ -166,7 +167,7 @@ export class LessonScene extends Phaser.Scene {
         this.resistor(g, cx, T, 76, 24, ex.best);
         this.label(cx, T + 30, `${ex.best} Ω`);
         g.fillStyle(0x1a1c2c).fillRect(R - 6, cy - 11, 12, 24);
-        const col = { red: 0xe43b44, green: 0x3ec85a, blue: 0x3b8cf0 }[ex.color];
+        const col = Phaser.Display.Color.HexStringToColor((LUMI_COLORS[ex.color] || LUMI_COLORS.red).body).color;
         g.fillStyle(col).fillTriangle(R - 16, cy - 12, R + 16, cy - 12, R, cy + 10);
         g.fillStyle(0xf4f4f4).fillRect(R - 16, cy + 10, 32, 4);
         this.label(R - 2, cy + 34, `${ex.vf} V`, '#73eff7');

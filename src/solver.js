@@ -106,6 +106,16 @@ export function ledCircuit({ volts, ohms, vf, maxAmps = 0.03 }) {
   return { amps: led.amps, ledOn: led.on, burnt: led.burnt || res.burnt, resistorWatts: res.watts };
 }
 
+/** Several LEDs in series with one resistor on a battery. */
+export function ledChain({ volts, ohms, vfs, maxAmps = 0.03 }) {
+  const parts = [{ type: 'V', a: 1, b: 0, volts }, { type: 'R', a: 1, b: 2, ohms, maxWatts: 0.25 }];
+  vfs.forEach((vf, i) => parts.push({ type: 'LED', a: i + 2, b: i === vfs.length - 1 ? 0 : i + 3, vf, maxAmps }));
+  const r = solve(parts);
+  const leds = r.parts.slice(2);
+  const res = r.parts[1];
+  return { amps: leds[0].amps, ledOn: leds.every((l) => l.on), burnt: leds.some((l) => l.burnt) || res.burnt, resistorWatts: res.watts };
+}
+
 /** Voltage divider: top resistor r1, bottom r2, output across r2. */
 export function divider({ volts, r1, r2 }) {
   const r = solve([

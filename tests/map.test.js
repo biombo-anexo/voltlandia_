@@ -1,17 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAP, MAP_W, MAP_H, START_POS, VOLTA_POS, TOWN, ZONE_IDS, zoneAt, SIGNS, migratePos, reveal, isSeen, CHUNKS_X, CHUNKS_Y } from '../src/data/map.js';
-import { SOLID, TILE_KEYS } from '../src/sprites.js';
+import { MAP, MAP_W, MAP_H, START_POS, VOLTA_POS, TOWN, ZONE_IDS, zoneAt, SIGNS, migratePos, reveal, isSeen, CHUNKS_X, CHUNKS_Y,
+  CAVE, CAVE_W, CAVE_H, CAVE_OY, CAVE_DOOR, CAVE_EXIT, CAVE_ARRIVE, WORLD_ARRIVE, charAt, areaOf } from '../src/data/map.js';
+import { SOLID, TILE_KEYS, ENCOUNTER } from '../src/sprites.js';
 
-const walkable = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && !SOLID.has(MAP[y][x]);
+const walkable = (x, y) => x >= 0 && y >= 0 && x < MAP_W && !SOLID.has(charAt(x, y)) && (y < MAP_H || y >= CAVE_OY);
 
+/** Every tile the player can walk to from the start, going in and out of the cave. */
 function reachable() {
   const seen = new Set([`${START_POS.x},${START_POS.y}`]);
   const q = [[START_POS.x, START_POS.y]];
   while (q.length) {
     const [x, y] = q.shift();
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
+    const next = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
+    if (charAt(x, y) === 'C') next.push([CAVE_ARRIVE.x, CAVE_ARRIVE.y]);
+    if (charAt(x, y) === 'X') next.push([WORLD_ARRIVE.x, WORLD_ARRIVE.y]);
+    for (const [nx, ny] of next) {
+      const k = `${nx},${ny}`;
       if (!seen.has(k) && walkable(nx, ny)) { seen.add(k); q.push([nx, ny]); }
     }
   }
@@ -43,7 +48,7 @@ test('every zone has tall grass you can walk to and a sign you can read', () => 
     let grass = 0;
     for (const k of reach) {
       const [x, y] = k.split(',').map(Number);
-      if (MAP[y][x] === ',' && zoneAt(x, y) === zone) grass++;
+      if (ENCOUNTER.has(charAt(x, y)) && zoneAt(x, y) === zone) grass++;
     }
     assert.ok(grass >= 20, `${zone} has ${grass} reachable tall grass tiles`);
     const signs = Object.entries(SIGNS).filter(([, z]) => z === zone);
@@ -96,10 +101,68 @@ test('an old save keeps its progress and moves into the new world', () => {
   const old = { lang: 'es', name: 'Ana', mission: 'done', team: [{ color: 'red' }], pos: { x: 8, y: 15 }, stats: { stars: 3 } };
   const s = upgrade(old);
   assert.deepEqual(s.pos, { x: 8 + TOWN.x, y: 15 + TOWN.y });
-  assert.equal(s.mapV, 2);
+  assert.equal(s.mapV, 3);
   assert.equal(s.name, 'Ana');
   assert.equal(s.stats.stars, 3);
   assert.deepEqual(s.zones, []);
   // a new save is left where it is
   assert.deepEqual(upgrade(fresh()).pos, START_POS);
+});
+
+test('a v2 save in a redrawn wild zone wakes up in town, and one in town stays put', () => {
+  const base = { name: 'Ana', mission: 'done', team: [{ color: 'red' }], zones: ['town', 'forest'], seen: '0101', mapV: 2 };
+  const wild = upgrade({ ...base, pos: { x: 10, y: 5 } });
+  assert.deepEqual(wild.pos, START_POS);
+  assert.equal(wild.seen, '');
+  assert.deepEqual(wild.zones, ['town', 'forest']);
+  assert.equal(wild.mapV, 3);
+  const inTown = upgrade({ ...base, pos: { x: TOWN.x + 5, y: TOWN.y + 6 } });
+  assert.deepEqual(inTown.pos, { x: TOWN.x + 5, y: TOWN.y + 6 });
+  assert.equal(inTown.seenCave, '');
+});
+
+test('the cave is a closed rectangle of known tiles, below the world', () => {
+  assert.equal(CAVE.length, CAVE_H);
+  for (const row of CAVE) {
+    assert.equal(row.length, CAVE_W);
+    for (const c of row) assert.ok(TILE_KEYS[c], `unknown cave tile ${c}`);
+  }
+  for (let x = 0; x < CAVE_W; x++) { assert.ok(SOLID.has(CAVE[CAVE_H - 1][x])); }
+  for (let y = 0; y < CAVE_H; y++) { assert.ok(SOLID.has(CAVE[y][0])); assert.ok(SOLID.has(CAVE[y][CAVE_W - 1])); }
+  assert.ok(CAVE_OY > MAP_H);
+  assert.equal(areaOf(CAVE_OY), 'cave');
+  assert.equal(areaOf(MAP_H - 1), 'world');
+  assert.equal(zoneAt(5, CAVE_OY + 5), 'cave');
+});
+
+test('you can walk into the cave from Cerro Tesla and back out', () => {
+  assert.equal(zoneAt(CAVE_DOOR.x, CAVE_DOOR.y), 'hills');
+  assert.equal(charAt(CAVE_EXIT.x, CAVE_EXIT.y), 'X');
+  assert.ok(walkable(CAVE_ARRIVE.x, CAVE_ARRIVE.y));
+  assert.ok(walkable(WORLD_ARRIVE.x, WORLD_ARRIVE.y));
+  const reach = reachable();
+  assert.ok(reach.has(`${CAVE_DOOR.x},${CAVE_DOOR.y}`), 'cave door reachable');
+  assert.ok(reach.has(`${CAVE_EXIT.x},${CAVE_EXIT.y}`), 'cave exit reachable');
+});
+
+test('each zone looks like its name', () => {
+  const count = (zone, chars) => {
+    let n = 0;
+    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) if (zoneAt(x, y) === zone && chars.includes(MAP[y][x])) n++;
+    return n;
+  };
+  assert.ok(count('forest', 'OTpFml') > 400, 'the forest is full of trees');
+  assert.ok(count('meadow', '*yvwH') > 120, 'the meadow has flowers and wheat');
+  assert.ok(count('lake', '~u') > 120, 'the lake has a lot of water');
+  assert.ok(count('lake', 'k') >= 10, 'the lake has its two docks');
+  assert.ok(count('hills', 'Mcz') > 200, 'the hills have mountains, cliffs and coils');
+  let crystals = 0;
+  for (const row of CAVE) for (const c of row) if (c === 'K' || c === 'g') crystals++;
+  assert.ok(crystals > 40, 'the cave has crystals and glowing moss');
+});
+
+test('the cave map is revealed on its own grid', () => {
+  const seen = reveal('', 3, 3, 2, 2, 'cave');
+  assert.ok(isSeen(seen, 3, 3, 'cave'));
+  assert.ok(!isSeen(seen, 30, 20, 'cave'));
 });

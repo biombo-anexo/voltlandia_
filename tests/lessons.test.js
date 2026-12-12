@@ -28,7 +28,7 @@ test('worked LED example uses the circuit numbers', () => {
   assert.equal(e.ma, 14.9);
   assert.equal(e.watts, 0.104);
   assert.deepEqual(e.bands, ['yellow', 'violet', 'brown', 'gold']);
-  const page = lessons('es', { color: 'red', volts: 9, vf: 2 })[1].pages[2].text;
+  const page = lessons('es', { color: 'red', volts: 9, vf: 2 })[1].pages[3].text;
   assert.match(page, /470 Ω/);
   assert.match(page, /14,9 mA/);
   for (const color of Object.keys(LUMI_COLORS)) for (const volts of [5, 9, 12]) {
@@ -65,5 +65,5 @@ test('the follower is the chosen Lumi, or the first one', () => {
   assert.equal(followerOf({ team }).color, 'red');
   assert.equal(followerOf({ team, follower: 1 }).color, 'blue');
   assert.equal(followerOf({ team, follower: 7 }).color, 'red');
-  assert.deepEqual(teamCounts(team), { red: 1, green: 0, blue: 1 });
+  assert.deepEqual(teamCounts(team), { red: 1, yellow: 0, green: 0, blue: 1, white: 0, violet: 0 });
 });

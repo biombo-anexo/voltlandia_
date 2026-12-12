@@ -128,6 +128,115 @@ export function lumi(color = 'red', glow = 0) {
   return p;
 }
 
+// ---------- the other Chispas (32 x 32) ----------
+
+function eyes(p, cx, cy, gap = 3.5) {
+  const lx = Math.round(cx - gap - 1), rx = Math.round(cx + gap - 1);
+  p.rect(lx, cy, 3, 3, PAL.w); p.rect(rx, cy, 3, 3, PAL.w);
+  p.rect(lx + 1, cy + 1, 2, 2, PAL.k); p.rect(rx + 1, cy + 1, 2, 2, PAL.k);
+}
+
+/** Sparkfly: a firefly with an LED for a tail. */
+export function sparkfly(color = 'yellow', glow = 0) {
+  const c = LUMI_COLORS[color];
+  const p = new Px(32, 32);
+  // wings
+  p.disc(8, 9, 5, PAL.C); p.disc(23, 9, 5, PAL.C); p.disc(8, 9, 3, PAL.w); p.disc(23, 9, 3, PAL.w);
+  // antennae
+  p.set(12, 2, PAL.G); p.set(13, 3, PAL.G); p.set(13, 4, PAL.G); p.set(19, 2, PAL.G); p.set(18, 3, PAL.G); p.set(18, 4, PAL.G);
+  p.set(11, 1, PAL.Y); p.set(20, 1, PAL.Y);
+  // head and body
+  p.disc(15.5, 9, 5, PAL.b);
+  p.disc(15.5, 20, 6.5, glow ? c.light : c.body);
+  p.rect(12, 16, 8, 2, c.dark);
+  if (glow) { p.disc(15.5, 21, 4, PAL.Y); p.disc(15.5, 21, 2, PAL.w); }
+  else p.rect(12, 18, 2, 5, c.light);
+  eyes(p, 15.5, 8, 2.5);
+  // little wire legs
+  p.rect(12, 26, 1, 4, PAL.g); p.rect(19, 26, 1, 5, PAL.g);
+  return p.outline();
+}
+
+/** Bloomled: a flower whose centre is an LED. */
+export function bloomled(color = 'red', glow = 0) {
+  const c = LUMI_COLORS[color];
+  const p = new Px(32, 32);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
+    p.disc(15.5 + Math.cos(a) * 7.5, 12 + Math.sin(a) * 7.5, 4, i % 2 ? c.light : c.dark);
+  }
+  p.disc(15.5, 12, 6, glow ? c.light : c.body);
+  if (glow) { p.disc(15.5, 10, 3, PAL.Y); p.disc(15.5, 10, 1.5, PAL.w); }
+  eyes(p, 15.5, 11, 2.5);
+  p.rect(14, 15, 3, 1, PAL.k);
+  // stem with a leaf, and a wire leg next to it
+  p.rect(15, 19, 2, 12, PAL.e);
+  p.disc(11, 25, 2.5, PAL.l); p.disc(20.5, 23, 2, PAL.l);
+  p.rect(21, 25, 1, 6, PAL.g);
+  return p.outline();
+}
+
+/** Gemelux: twin LEDs joined in series, always together. */
+export function gemelux(color = 'blue', glow = 0) {
+  const c = LUMI_COLORS[color];
+  const p = new Px(32, 32);
+  // the wire that joins them (series: cathode of one to anode of the other)
+  p.rect(9, 3, 14, 2, PAL.g); p.rect(9, 3, 2, 5, PAL.g); p.rect(21, 3, 2, 5, PAL.g);
+  for (const cx of [9.5, 21.5]) {
+    p.disc(cx, 12, 5, glow ? c.light : c.body);
+    p.rect(Math.round(cx - 5), 12, 11, 8, glow ? c.light : c.body);
+    p.rect(Math.round(cx - 6), 19, 13, 2, c.dark);
+    if (glow) p.disc(cx, 10, 2, PAL.Y);
+    else p.rect(Math.round(cx - 3), 9, 1, 5, c.light);
+    eyes(p, cx, 13, 2);
+    p.rect(Math.round(cx - 1), 17, 3, 1, PAL.k);
+  }
+  p.rect(7, 21, 2, 8, PAL.g); p.rect(23, 21, 2, 10, PAL.g);
+  p.rect(13, 21, 6, 1, PAL.g);
+  p.outline();
+  p.rect(26, 27, 3, 1, PAL.R); p.rect(27, 26, 1, 3, PAL.R);
+  return p;
+}
+
+/** Zaplet: a white LED shaped like a lightning bolt. */
+export function zaplet(color = 'white', glow = 0) {
+  const c = LUMI_COLORS[color];
+  const p = new Px(32, 32);
+  const body = glow ? PAL.Y : c.body;
+  // the bolt
+  const bolt = [[14, 4, 10], [12, 7, 10], [10, 10, 10], [8, 13, 14], [12, 16, 8], [12, 18, 7], [11, 20, 6], [10, 22, 5], [9, 24, 4], [8, 26, 3]];
+  bolt.forEach(([x, y, w]) => p.rect(x, y, w, 3, body));
+  p.rect(16, 5, 2, 7, glow ? PAL.w : c.light);
+  // LED dome on top
+  p.disc(19, 4, 3.5, glow ? PAL.w : c.light);
+  eyes(p, 15, 10, 2.5);
+  p.rect(13, 14, 4, 1, PAL.k);
+  p.outline();
+  [[4, 6], [27, 10], [25, 22], [4, 20]].forEach(([x, y]) => { p.set(x, y, PAL.Y); p.set(x + 1, y, PAL.Y); p.set(x, y + 1, PAL.Y); });
+  return p;
+}
+
+/** Crystalux: an LED growing inside a cave crystal. */
+export function crystalux(color = 'violet', glow = 0) {
+  const c = LUMI_COLORS[color];
+  const p = new Px(32, 32);
+  for (let y = 0; y < 26; y++) {
+    const half = y < 12 ? Math.round(y * 0.9) : Math.round((25 - y) * 0.8);
+    for (let x = -half; x <= half; x++) p.set(15 + x, 2 + y, x < 0 ? c.dark : x === 0 ? c.light : c.body);
+  }
+  p.rect(11, 8, 1, 6, c.light); p.rect(19, 10, 1, 5, c.light);
+  if (glow) { p.disc(15.5, 14, 5, c.light); p.disc(15.5, 14, 3, PAL.Y); p.disc(15.5, 14, 1.5, PAL.w); }
+  else p.disc(15.5, 14, 3, c.light);
+  eyes(p, 15.5, 12, 3);
+  p.rect(14, 17, 3, 1, PAL.k);
+  p.rect(11, 27, 2, 4, PAL.g); p.rect(19, 27, 2, 5, PAL.g);
+  p.outline();
+  [[4, 4], [27, 6], [26, 18], [5, 16]].forEach(([x, y]) => { p.set(x, y, PAL.w); p.set(x - 1, y, c.light); p.set(x + 1, y, c.light); p.set(x, y - 1, c.light); p.set(x, y + 1, c.light); });
+  return p;
+}
+
+export const CREATURES = { lumi, sparkfly, bloomled, gemelux, zaplet, crystalux };
+
 export function ohmito() {
   const p = new Px(32, 32);
   p.rect(0, 15, 6, 2, PAL.g); p.rect(26, 15, 6, 2, PAL.g); // wire arms
@@ -260,14 +369,171 @@ const TILES = {
     q.outline();
     q.d.forEach((c, i) => { if (c) p.d[i] = c; });
   },
+  // ---- forest ----
+  forest(p) { grassBase(p, 41, '#1f5a3a'); const r = rng(43); for (let i = 0; i < 6; i++) p.set(r() * 16, r() * 16, r() < 0.5 ? PAL.n : PAL.E); },
+  mushroom(p) {
+    TILES.forest(p);
+    [[4, 8, PAL.r], [10, 4, PAL.R]].forEach(([x, y, c]) => { p.rect(x + 1, y + 3, 2, 3, PAL.w); p.rect(x, y, 4, 3, c); p.rect(x - 1, y + 1, 6, 2, c); p.set(x + 1, y, PAL.w); p.set(x + 3, y + 1, PAL.w); });
+  },
+  bigtree(p) {
+    TILES.forest(p);
+    const q = new Px(16, 16);
+    q.rect(6, 11, 4, 5, PAL.n); q.set(5, 15, PAL.n); q.set(10, 15, PAL.n);
+    q.disc(8, 6.5, 7.5, '#143d2e'); q.disc(7, 5.5, 5.5, '#1f5a3a'); q.disc(5.5, 4, 2.5, PAL.E); q.disc(11, 8, 2, PAL.E);
+    q.outline();
+    q.d.forEach((c, i) => { if (c) p.d[i] = c; });
+  },
+  log(p) {
+    TILES.forest(p);
+    const q = new Px(16, 16);
+    q.rect(1, 7, 14, 6, '#a0674d'); q.rect(1, 8, 14, 1, '#c49a5f'); q.rect(1, 11, 14, 1, PAL.n);
+    q.disc(13.5, 9.5, 3, '#d9b77e'); q.set(13, 9, PAL.n); q.set(14, 10, PAL.n); q.set(4, 5, PAL.l); q.set(5, 6, PAL.e);
+    q.outline();
+    q.d.forEach((c, i) => { if (c) p.d[i] = c; });
+  },
+  // ---- meadow ----
+  yflowers(p) {
+    grassBase(p, 47, '#5ac54f');
+    [[2, 3, PAL.Y], [9, 2, PAL.w], [5, 9, PAL.Y], [12, 8, PAL.Y], [8, 13, PAL.w], [1, 13, PAL.Y]].forEach(([x, y, c]) => { p.set(x, y, c); p.set(x + 1, y, c); p.set(x, y + 1, c); p.set(x + 1, y + 1, PAL.R); });
+  },
+  vflowers(p) {
+    grassBase(p, 53, '#5ac54f');
+    [[3, 2], [11, 4], [6, 8], [13, 11], [2, 12], [8, 14]].forEach(([x, y]) => { p.set(x, y, '#9b4dd8'); p.set(x + 1, y, '#d8adff'); p.set(x, y + 1, '#d8adff'); p.set(x + 1, y + 1, '#9b4dd8'); p.set(x, y + 2, PAL.E); });
+  },
+  wheat(p) {
+    const r = rng(59);
+    p.rect(0, 0, 16, 16, '#c98f2e');
+    for (let x = 0; x < 16; x += 2) {
+      const h = 3 + Math.floor(r() * 3);
+      p.rect(x, h, 1, 16 - h, '#e8b84a'); p.rect(x, h - 2, 1, 2, '#ffd977'); p.set(x + 1, h - 1, '#ffd977');
+    }
+    p.rect(0, 15, 16, 1, '#a0672a');
+  },
+  hay(p) {
+    grassBase(p, 61, '#5ac54f');
+    const q = new Px(16, 16);
+    q.disc(8, 9, 6.5, '#e8b84a'); q.disc(8, 9, 4.5, '#c98f2e'); q.disc(8, 9, 2.5, '#e8b84a'); q.set(8, 9, '#a0672a');
+    q.rect(2, 8, 12, 1, '#ffd977');
+    q.outline();
+    q.d.forEach((c, i) => { if (c) p.d[i] = c; });
+  },
+  // ---- lake ----
+  reeds(p) {
+    grassBase(p, 67, '#4a9a6a');
+    for (let x = 1; x < 16; x += 3) {
+      const top = 2 + ((x * 7) % 5);
+      p.rect(x, top + 3, 1, 13 - top, PAL.e); p.rect(x, top, 1, 3, PAL.n); p.set(x + 1, top + 6, PAL.l);
+    }
+    p.rect(0, 14, 16, 2, PAL.B);
+  },
+  lily(p) {
+    TILES.water(p);
+    p.disc(7, 8, 4.5, PAL.e); p.disc(7, 8, 3, '#5ac54f'); p.set(7, 4, PAL.B); p.set(7, 5, PAL.B); p.set(8, 5, PAL.B);
+    p.set(8, 8, '#ff9ecf'); p.set(9, 8, PAL.w); p.set(8, 7, '#ff9ecf'); p.disc(13, 13, 1.5, PAL.e);
+  },
+  dock(p) {
+    p.rect(0, 0, 16, 16, PAL.B);
+    p.rect(2, 0, 12, 16, '#a0674d');
+    for (let y = 3; y < 16; y += 4) p.rect(2, y, 12, 1, PAL.n);
+    p.rect(2, 0, 1, 16, PAL.k); p.rect(13, 0, 1, 16, PAL.k);
+  },
+  // ---- hills ----
+  drygrass(p) {
+    const r = rng(71);
+    p.rect(0, 0, 16, 16, '#d8b878');
+    for (let x = 0; x < 16; x += 2) {
+      const top = 3 + Math.floor(r() * 5);
+      p.rect(x, top, 1, 16 - top, r() < 0.5 ? '#b08a4a' : '#c9a05a'); p.set(x + (r() < 0.5 ? 1 : -1), top, '#e8d0a0');
+    }
+  },
+  cliff(p) {
+    p.rect(0, 0, 16, 16, '#8a6a52');
+    p.rect(0, 0, 16, 3, '#c9a07a'); p.rect(0, 3, 16, 1, PAL.k);
+    [[1, 6, 6], [8, 7, 7], [3, 10, 8], [0, 13, 5], [10, 12, 6]].forEach(([x, y, w]) => { p.rect(x, y, w, 1, '#6a4a3a'); p.rect(x, y - 1, w - 1, 1, '#a0806a'); });
+    p.rect(0, 15, 16, 1, '#4a3428');
+  },
+  mountain(p) {
+    p.rect(0, 0, 16, 16, PAL.G);
+    const r = rng(73);
+    for (let i = 0; i < 10; i++) { const x = r() * 14, y = r() * 14; p.rect(x, y, 2, 1, PAL.g); p.set(x, y + 1, '#3a4466'); }
+    p.rect(0, 0, 16, 1, '#3a4466'); p.rect(4, 3, 3, 1, PAL.w); p.rect(10, 9, 2, 1, PAL.w);
+  },
+  tesla(p) {
+    TILES.sand(p);
+    const q = new Px(16, 16);
+    q.rect(7, 6, 2, 10, PAL.G); q.rect(5, 14, 6, 2, PAL.G);
+    for (let y = 7; y < 14; y += 2) q.rect(6, y, 4, 1, '#c97c35');
+    q.disc(8, 3.5, 3, PAL.g); q.set(7, 2, PAL.w);
+    q.outline();
+    q.d.forEach((c, i) => { if (c) p.d[i] = c; });
+    p.set(2, 2, PAL.Y); p.set(3, 3, PAL.Y); p.set(13, 1, PAL.Y); p.set(12, 2, PAL.Y); p.set(14, 5, PAL.C);
+  },
+  caveDoor(p) {
+    TILES.cliff(p);
+    p.disc(8, 11, 6, PAL.k); p.rect(2, 11, 12, 5, PAL.k); p.rect(3, 8, 10, 1, '#4a3428');
+    p.set(5, 13, '#3a3346'); p.set(10, 14, '#3a3346');
+  },
+  // ---- cave ----
+  caveFloor(p) {
+    const r = rng(79);
+    p.rect(0, 0, 16, 16, '#3a3346');
+    for (let i = 0; i < 12; i++) p.set(r() * 16, r() * 16, r() < 0.5 ? '#4a4058' : '#2a2434');
+  },
+  caveWall(p) {
+    p.rect(0, 0, 16, 16, '#26202f');
+    [[0, 0, 7], [8, 0, 8], [3, 5, 9], [0, 10, 6], [7, 10, 9]].forEach(([x, y, w]) => { p.rect(x, y, w, 4, '#3a3048'); p.rect(x, y, w, 1, '#56486a'); p.rect(x, y + 4, w, 1, '#16121e'); });
+  },
+  crystal(p) {
+    TILES.caveFloor(p);
+    const q = new Px(16, 16);
+    [[4, 6, 3, '#9b4dd8'], [9, 3, 4, '#73eff7'], [12, 9, 2, '#d8adff']].forEach(([x, y, w, c]) => {
+      for (let j = 0; j < 16 - y; j++) { const hw = Math.min(w, Math.floor(j / 2) + 1); q.rect(x - hw + 1, y + j, hw * 2 - 1, 1, c); }
+      q.set(x, y + 2, PAL.w);
+    });
+    q.outline();
+    q.d.forEach((c, i) => { if (c) p.d[i] = c; });
+  },
+  stalagmite(p) {
+    TILES.caveFloor(p);
+    const q = new Px(16, 16);
+    for (let j = 0; j < 13; j++) { const hw = Math.floor(j / 3) + 1; q.rect(8 - hw, 3 + j, hw * 2, 1, j % 4 ? '#6a5a7a' : '#8a7a9a'); }
+    q.outline();
+    q.d.forEach((c, i) => { if (c) p.d[i] = c; });
+  },
+  glowmoss(p) {
+    TILES.caveFloor(p);
+    for (let x = 1; x < 16; x += 3) for (let y = 2; y < 16; y += 5) {
+      const ox = (y * 3) % 2;
+      p.set(x + ox, y, '#257179'); p.set(x + ox, y + 1, '#41a6f6'); p.set(x + ox + 1, y + 1, '#257179'); p.set(x + ox, y + 2, '#257179');
+      p.set(x + ox, y - 1, '#73eff7');
+    }
+  },
+  caveExit(p) {
+    TILES.caveWall(p);
+    p.disc(8, 10, 5.5, '#f7e26b'); p.rect(3, 10, 11, 6, '#f7e26b'); p.disc(8, 10, 3.5, PAL.w); p.rect(5, 10, 7, 6, PAL.w);
+    for (let y = 9; y < 16; y += 2) p.rect(6, y, 5, 1, PAL.n);
+  },
+  caveSign(p) {
+    TILES.caveFloor(p);
+    p.rect(7, 9, 2, 6, PAL.n);
+    p.rect(2, 3, 12, 7, '#c49a5f'); p.rect(2, 3, 12, 1, PAL.k); p.rect(2, 9, 12, 1, PAL.k);
+    p.rect(4, 5, 8, 1, PAL.n); p.rect(4, 7, 6, 1, PAL.n);
+  },
 };
 
 export const TILE_KEYS = {
   '.': 'grass', ',': 'tall', '=': 'path', '~': 'water', T: 'tree', '^': 'roof', h: 'wall', D: 'door',
   A: 'labroof', L: 'labwall', '*': 'flowers', f: 'fence', s: 'sign', P: 'door',
   d: 'sand', r: 'rock', b: 'bridge', p: 'pine',
+  F: 'forest', m: 'mushroom', O: 'bigtree', l: 'log',
+  y: 'yflowers', v: 'vflowers', w: 'wheat', H: 'hay',
+  q: 'reeds', u: 'lily', k: 'dock',
+  x: 'drygrass', c: 'cliff', M: 'mountain', z: 'tesla', C: 'caveDoor',
+  n: 'caveFloor', W: 'caveWall', K: 'crystal', I: 'stalagmite', g: 'glowmoss', X: 'caveExit', S: 'caveSign',
 };
-export const SOLID = new Set(['~', 'T', '^', 'h', 'D', 'A', 'L', 'f', 's', 'P', 'r', 'p']);
+export const SOLID = new Set(['~', 'T', '^', 'h', 'D', 'A', 'L', 'f', 's', 'P', 'r', 'p', 'O', 'l', 'H', 'u', 'c', 'M', 'z', 'W', 'K', 'I', 'S']);
+/** Tiles where wild Chispas hide: tall grass, wheat, reeds, dry grass and glowing moss. */
+export const ENCOUNTER = new Set([',', 'w', 'q', 'x', 'g']);
 
 function add(scene, key, px) { if (!scene.textures.exists(key)) scene.textures.addCanvas(key, px.canvas()); }
 
@@ -288,10 +554,24 @@ export function buildTextures(scene) {
   add(scene, 'volta', profeVolta());
   add(scene, 'volta-portrait', voltaPortrait());
   add(scene, 'ohmito', ohmito());
-  for (const color of Object.keys(LUMI_COLORS)) {
-    add(scene, `lumi-${color}`, lumi(color, 0));
-    add(scene, `lumi-${color}-glow`, lumi(color, 1));
+  // every species in every colour, so any Chispa can be drawn anywhere
+  for (const [sp, draw] of Object.entries(CREATURES)) for (const color of Object.keys(LUMI_COLORS)) {
+    add(scene, `${sp}-${color}`, draw(color, 0));
+    add(scene, `${sp}-${color}-glow`, draw(color, 1));
   }
+  // the dark of the cave: clear around the player, black further out
+  if (!scene.textures.exists('dark')) {
+    // big enough to cover the whole view (320 x 180 world pixels) even when the camera stops at the cave's edge
+    const S = 768, c = S / 2;
+    const cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+    const ctx = cv.getContext('2d');
+    const grad = ctx.createRadialGradient(c, c, 30, c, c, 118);
+    grad.addColorStop(0, 'rgba(8,5,16,0)'); grad.addColorStop(0.45, 'rgba(8,5,16,0.6)'); grad.addColorStop(1, 'rgba(8,5,16,0.95)');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, S, S);
+    scene.textures.addCanvas('dark', cv);
+  }
+  const glow = new Px(16, 16); glow.disc(7.5, 7.5, 7, '#9b4dd855'); glow.disc(7.5, 7.5, 4.5, '#d8adff77'); glow.disc(7.5, 7.5, 2, '#ffffffaa');
+  add(scene, 'glow', glow);
   const dot = new Px(4, 4); dot.rect(1, 0, 2, 4, PAL.Y); dot.rect(0, 1, 4, 2, PAL.Y); dot.rect(1, 1, 2, 2, PAL.w);
   add(scene, 'spark', dot);
   // "!" speech mark over Profe Volta, drawn in pixels so it looks the same in every browser

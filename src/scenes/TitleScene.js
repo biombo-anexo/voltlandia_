@@ -2,10 +2,10 @@ import Phaser from 'phaser';
 import { t, setLang, getLang } from '../i18n.js';
 import { txt, button, TITLE } from '../ui.js';
 import { fresh, store, wipe } from '../save.js';
-import { LUMI_COLORS } from '../logic.js';
+import { texOf } from '../logic.js';
 import { bindMute, isMuted, setMuted, playMusic } from '../audio.js';
 
-export const VERSION = 'v1.4.4';
+export const VERSION = 'v3';
 
 export class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
@@ -17,8 +17,9 @@ export class TitleScene extends Phaser.Scene {
       const s = this.add.rectangle(Math.random() * W, Math.random() * 540, 2, 2, 0xf4f4f4, Math.random() * 0.8 + 0.2);
       this.tweens.add({ targets: s, alpha: 0.1, duration: 600 + Math.random() * 1400, yoyo: true, repeat: -1 });
     }
-    Object.keys(LUMI_COLORS).forEach((c, i) => {
-      const l = this.add.image(220 + i * 260, 330, `lumi-${c}`).setScale(4);
+    // three different kinds of Spark float over the title
+    [{ species: 'sparkfly', color: 'yellow' }, { species: 'lumi', color: 'red' }, { species: 'crystalux', color: 'violet' }].forEach((m, i) => {
+      const l = this.add.image(220 + i * 260, 330, texOf(m)).setScale(4);
       this.tweens.add({ targets: l, y: 316, duration: 900 + i * 150, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     });
     this.add.image(W - 70, 470, 'volta').setScale(4);

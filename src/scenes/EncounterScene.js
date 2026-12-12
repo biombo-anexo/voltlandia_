@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { t } from '../i18n.js';
 import { txt, button, TITLE } from '../ui.js';
 import { store } from '../save.js';
-import { judge, hintNumbers, needsTutorial, RESISTORS, MAX_TRIES, LUMI_COLORS } from '../logic.js';
+import { judge, hintNumbers, needsTutorial, RESISTORS, MAX_TRIES, LUMI_COLORS, texOf, vfTotal } from '../logic.js';
 import { colorBands, formatOhms } from '../solver.js';
 import { babble, bindMute, jingle, playMusic } from '../audio.js';
 import { openLessons } from './LessonScene.js';
@@ -15,6 +15,16 @@ const BAND_HEX = {
 // Circuit layout inside the panel (absolute screen coordinates).
 const P = { x: 24, y: 76, w: 540, h: 270 };
 const C = { left: P.x + 80, right: P.x + 450, top: P.y + 50, bottom: P.y + 220, batY: P.y + 135, ledY: P.y + 135, resX: P.x + 265 };
+
+// The scenery behind a wild Spark looks like the zone it was found in.
+const SCENERY = {
+  town: { sky: [0x29366f, 0x41a6f6], ground: 0x38b764, patch: 0x257179 },
+  forest: { sky: [0x0f2a1c, 0x2f6a44], ground: 0x2f7a4a, patch: 0x1f5a3a },
+  meadow: { sky: [0x5aa0e6, 0xffd9a0], ground: 0x7cc35a, patch: 0xe0b85a },
+  lake: { sky: [0x3b6fb0, 0xbfe3ff], ground: 0x6aa85a, patch: 0x3b5dc9 },
+  hills: { sky: [0x6a3d5a, 0xf0a060], ground: 0xc7a75a, patch: 0x8a6a4a },
+  cave: { sky: [0x07060c, 0x231c36], ground: 0x3c3552, patch: 0x2f8f74 },
+};
 
 export class EncounterScene extends Phaser.Scene {
   constructor() { super('Encounter'); }
@@ -39,13 +49,9 @@ export class EncounterScene extends Phaser.Scene {
     const W = 960;
     const save = this.registry.get('save');
     this.save = save;
-    const g = this.add.graphics();
-    g.fillGradientStyle(0x29366f, 0x29366f, 0x41a6f6, 0x41a6f6, 1).fillRect(0, 0, W, 360);
-    g.fillStyle(0x38b764).fillRect(0, 360, W, 180);
-    g.fillStyle(0x257179).fillEllipse(760, 300, 280, 56);
-    g.fillStyle(0x257179).fillEllipse(650, 335, 150, 30);
+    this.drawScenery(this.enc.zone || 'town');
 
-    this.lumi = this.add.image(760, 205, `lumi-${this.enc.color}`).setScale(5);
+    this.lumi = this.add.image(760, 205, texOf(this.enc)).setScale(5);
     this.lumi.x = 1100;
     this.tweens.add({ targets: this.lumi, x: 760, duration: 500, ease: 'Back.out' });
     playMusic(this, 'encounter');
@@ -54,7 +60,8 @@ export class EncounterScene extends Phaser.Scene {
     this.bob = this.tweens.add({ targets: this.lumi, y: 195, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.ohmito = this.add.image(650, 300, 'ohmito').setScale(3);
 
-    txt(this, 24, 18, t('wild', t('colors')[this.enc.color]), 32, '#f4f4f4', { fontFamily: TITLE, stroke: '#1a1c2c', strokeThickness: 6 });
+    const title = txt(this, 24, 18, t('wild', this.enc.species || 'lumi', this.enc.color), 32, '#f4f4f4', { fontFamily: TITLE, stroke: '#1a1c2c', strokeThickness: 6 });
+    if (title.width > 660) title.setFontSize(26);
     this.triesText = txt(this, W - 24, 22, '', 24, '#f7e26b', { stroke: '#1a1c2c', strokeThickness: 5 }).setOrigin(1, 0);
     // Profe Volta's full explanation, with this Lumi's numbers
     this.theoryBtn = button(this, W - 24 - 170, 64, 170, 44, t('theory') + (this.sys.game.device.input.touch ? '' : ' (T)'), () => this.theory(), 0x3b5dc9);
@@ -97,7 +104,8 @@ export class EncounterScene extends Phaser.Scene {
       if (this.finished && this.time.now - this.finishedAt > 300) this.exit();
     });
 
-    this.say(t('ledVf', this.enc.vf) + ' · ' + t('battery') + ': ' + this.enc.volts + ' V');
+    const leds = this.enc.leds || 1;
+    this.say(t('ledVf', vfTotal(this.enc), leds, this.enc.vf) + ' · ' + t('battery') + ': ' + this.enc.volts + ' V' + (leds > 1 ? '. ' + t('twinNote') : ''));
     this.refresh();
     if (needsTutorial(save)) this.startTutorial();
     this.cameras.main.fadeIn(250, 247, 226, 107);
@@ -157,6 +165,39 @@ export class EncounterScene extends Phaser.Scene {
     if (portrait) babble(this, 'volta', s);
   }
 
+  drawScenery(zone) {
+    const W = 960;
+    const sc = SCENERY[zone] || SCENERY.town;
+    const g = this.add.graphics();
+    g.fillGradientStyle(sc.sky[0], sc.sky[0], sc.sky[1], sc.sky[1], 1).fillRect(0, 0, W, 360);
+    if (zone === 'forest') {
+      // tall dark trunks and a canopy
+      for (let i = 0; i < 9; i++) { g.fillStyle(0x3d2a1e).fillRect(40 + i * 110, 40, 22, 330); g.fillStyle(0x1f5a3a).fillCircle(51 + i * 110, 40, 70); }
+    } else if (zone === 'meadow') {
+      g.fillStyle(0xfff1a0, 0.9).fillCircle(860, 70, 40);
+      for (let i = 0; i < 40; i++) g.fillStyle([0xef7d57, 0xf2c12e, 0x9b4dd8][i % 3]).fillCircle(20 + i * 24, 368 + (i % 2) * 8, 5);
+    } else if (zone === 'lake') {
+      g.fillStyle(0x3b5dc9).fillRect(0, 300, W, 60);
+      g.fillStyle(0xbfe3ff, 0.5).fillRect(80, 318, 200, 3).fillRect(420, 334, 260, 3);
+    } else if (zone === 'hills') {
+      g.fillStyle(0x6e5a48).fillTriangle(0, 360, 260, 150, 520, 360).fillTriangle(380, 360, 680, 110, 960, 360);
+      g.fillStyle(0x73eff7).fillRect(170, 250, 10, 110);
+      g.lineStyle(3, 0x73eff7, 0.8).lineBetween(175, 250, 150, 215).lineBetween(150, 215, 190, 190);
+    } else if (zone === 'cave') {
+      g.fillStyle(0x16131f);
+      for (let i = 0; i < 12; i++) g.fillTriangle(i * 85, 0, i * 85 + 50, 0, i * 85 + 25, 60 + (i % 3) * 30);
+      for (let i = 0; i < 6; i++) g.fillStyle(i % 2 ? 0xd8adff : 0x9fffd0, 0.6).fillCircle(60 + i * 170, 120 + (i % 2) * 90, 6);
+    }
+    g.fillStyle(sc.ground).fillRect(0, 360, W, 180);
+    g.fillStyle(sc.patch).fillEllipse(760, 300, 280, 56);
+    g.fillStyle(sc.patch).fillEllipse(650, 335, 150, 30);
+  }
+
+  /** Where the LEDs sit on the right wire: one in the middle, or two in series. */
+  ledSpots() {
+    return (this.enc.leds || 1) > 1 ? [C.ledY - 38, C.ledY + 38] : [C.ledY];
+  }
+
   drawCircuit() {
     const g = this.add.graphics();
     g.fillStyle(0x1a1c2c, 0.85).fillRoundedRect(P.x, P.y, P.w, P.h, 10);
@@ -172,14 +213,18 @@ export class EncounterScene extends Phaser.Scene {
     txt(this, C.left - 30, C.batY - 46, '+', 22, '#ef7d57');
     txt(this, C.left - 66, C.batY - 14, `${this.enc.volts} V`, 26, '#f7e26b').setOrigin(1, 0).setX(C.left - 32);
     // LED on the right wire: triangle pointing down (current flows down) and a bar
-    g.fillStyle(0x1a1c2c).fillRect(C.right - 6, C.ledY - 22, 12, 44);
+    const spots = this.ledSpots();
+    spots.forEach((y) => g.fillStyle(0x1a1c2c).fillRect(C.right - 6, y - 22, 12, 44));
     const col = Phaser.Display.Color.HexStringToColor(LUMI_COLORS[this.enc.color].body).color;
     this.ledColor = col;
-    this.ledGlow = this.add.circle(C.right, C.ledY, 34, col, 0);
+    this.ledGlows = spots.map((y) => this.add.circle(C.right, y, spots.length > 1 ? 28 : 34, col, 0));
+    this.ledGlow = this.ledGlows[0];
     this.ledShape = this.add.graphics();
     this.drawLed(false);
-    txt(this, C.right + 26, C.ledY - 30, 'LED', 20, '#f4f4f4');
-    txt(this, C.right + 26, C.ledY - 6, `${this.enc.vf} V`, 20, '#73eff7');
+    spots.forEach((y) => {
+      txt(this, C.right + 26, y - 30, 'LED', 20, '#f4f4f4');
+      txt(this, C.right + 26, y - 6, `${this.enc.vf} V`, 20, '#73eff7');
+    });
     // resistor body on the top wire (redrawn on change)
     g.fillStyle(0x1a1c2c).fillRect(C.resX - 70, C.top - 6, 140, 12);
     this.resG = this.add.graphics();
@@ -196,10 +241,12 @@ export class EncounterScene extends Phaser.Scene {
 
   drawLed(burnt) {
     const g = this.ledShape.clear();
-    const x = C.right, y = C.ledY;
-    g.fillStyle(burnt ? 0x566c86 : this.ledColor).fillTriangle(x - 18, y - 14, x + 18, y - 14, x, y + 12);
-    g.fillStyle(0xf4f4f4).fillRect(x - 18, y + 12, 36, 4);
-    if (burnt) { g.lineStyle(4, 0x1a1c2c); g.lineBetween(x - 14, y - 12, x + 14, y + 12); g.lineBetween(x + 14, y - 12, x - 14, y + 12); }
+    const x = C.right;
+    this.ledSpots().forEach((y) => {
+      g.fillStyle(burnt ? 0x566c86 : this.ledColor).fillTriangle(x - 18, y - 14, x + 18, y - 14, x, y + 12);
+      g.fillStyle(0xf4f4f4).fillRect(x - 18, y + 12, 36, 4);
+      if (burnt) { g.lineStyle(4, 0x1a1c2c); g.lineBetween(x - 14, y - 12, x + 14, y + 12); g.lineBetween(x + 14, y - 12, x - 14, y + 12); }
+    });
   }
 
   drawResistor(g, cx, cy, w, h) {
@@ -226,11 +273,11 @@ export class EncounterScene extends Phaser.Scene {
 
   resetLight() {
     this.lit = 0;
-    this.ledGlow.setAlpha(0);
+    this.ledGlows.forEach((c) => c.setAlpha(0));
     this.flowSpeed = 0;
     this.dots.forEach((d) => d.setVisible(false));
     this.currentText.setText('');
-    this.lumi.setTexture(`lumi-${this.enc.color}`);
+    this.lumi.setTexture(texOf(this.enc));
   }
 
   change(d) {
@@ -252,8 +299,8 @@ export class EncounterScene extends Phaser.Scene {
     this.lit = Phaser.Math.Clamp(r.amps / 0.02, 0, 1.2);
     this.flowSpeed = Phaser.Math.Clamp(r.amps * 12, 0, 0.6);
     this.dots.forEach((d) => d.setVisible(r.amps > 0.0005));
-    this.tweens.add({ targets: this.ledGlow, alpha: Math.min(0.9, this.lit * 0.75), duration: 200 });
-    if (r.amps >= 0.005) this.lumi.setTexture(`lumi-${this.enc.color}-glow`);
+    this.tweens.add({ targets: this.ledGlows, alpha: Math.min(0.9, this.lit * 0.75), duration: 200 });
+    if (r.amps >= 0.005) this.lumi.setTexture(texOf(this.enc, true));
 
     const free = this.freeTry;
     this.freeTry = false;
@@ -286,14 +333,15 @@ export class EncounterScene extends Phaser.Scene {
 
   smoke() {
     for (let i = 0; i < 8; i++) {
-      const p = this.add.rectangle(C.right + Phaser.Math.Between(-10, 10), C.ledY, 10, 10, 0x94b0c2, 0.9);
+      const ly = Phaser.Utils.Array.GetRandom(this.ledSpots());
+      const p = this.add.rectangle(C.right + Phaser.Math.Between(-10, 10), ly, 10, 10, 0x94b0c2, 0.9);
       this.tweens.add({ targets: p, y: C.ledY - 70 - Math.random() * 40, x: p.x + Phaser.Math.Between(-30, 30), alpha: 0, scale: 2.5, duration: 900, delay: i * 60, onComplete: () => p.destroy() });
     }
   }
 
   capture() {
     const perfect = this.hintLevel === 0;
-    this.save.team.push({ species: 'lumi', color: this.enc.color, at: Date.now() });
+    this.save.team.push({ species: this.enc.species || 'lumi', color: this.enc.color, at: Date.now() });
     if (perfect) this.save.stats.stars++;
     store(this.save);
     this.bob.stop();
@@ -369,6 +417,6 @@ export class EncounterScene extends Phaser.Scene {
       const p = this.path.getPoint((this.flowT + i / this.dots.length) % 1);
       if (p) d.setPosition(p.x, p.y);
     });
-    if (this.lit > 0) this.ledGlow.setScale(1 + Math.sin(time / 120) * 0.06 * this.lit);
+    if (this.lit > 0) this.ledGlows.forEach((c) => c.setScale(1 + Math.sin(time / 120) * 0.06 * this.lit));
   }
 }

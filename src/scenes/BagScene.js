@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { t } from '../i18n.js';
 import { txt, button, TITLE } from '../ui.js';
 import { store } from '../save.js';
-import { followerOf, teamCounts, LUMI_COLORS } from '../logic.js';
+import { followerOf, speciesCounts, SPECIES_IDS, texOf } from '../logic.js';
 import { babble } from '../audio.js';
 import { openLessons } from './LessonScene.js';
 
@@ -33,9 +33,13 @@ export class BagScene extends Phaser.Scene {
     button(this, 786, 26, 140, 44, t('close'), () => this.close(), 0xb13e53).label.setFontSize(20);
 
     const s = this.save.stats;
-    const counts = teamCounts(this.save.team);
+    const counts = speciesCounts(this.save.team);
     txt(this, 34, 74, t('bagStats', s.stars, s.connects, s.burnt), 20, '#f4f4f4');
-    txt(this, 34, 100, Object.keys(LUMI_COLORS).map((c) => `${t('colorsPlural')[c]}: ${counts[c]}`).join('   ·   '), 20, '#73eff7');
+    // the kinds of Spark caught so far; the ones still missing stay a mystery
+    const found = SPECIES_IDS.filter((k) => counts[k]).length;
+    const line = SPECIES_IDS.map((k) => (counts[k] ? `${t('speciesNames')[k]} ${counts[k]}` : '???')).join('  ·  ');
+    const kinds = txt(this, 34, 100, `${t('bagSpecies')} ${found}/${SPECIES_IDS.length}:  ${line}`, 19, '#73eff7');
+    if (kinds.width > 890) kinds.setFontSize(17);
 
     // team grid
     this.add.rectangle(30, 136, 900, 262, 0x1a1c2c).setOrigin(0).setStrokeStyle(3, 0x94b0c2);
@@ -87,10 +91,13 @@ export class BagScene extends Phaser.Scene {
       const chosen = f && f.index === i;
       const bg = this.add.rectangle(x, y, 140, 98, chosen ? 0x38b764 : 0x333c57).setOrigin(0).setStrokeStyle(3, chosen ? 0xf7e26b : 0x566c86)
         .setInteractive({ useHandCursor: true }).on('pointerup', () => this.choose(i));
-      const img = this.add.image(x + 70, y + 28, `lumi-${m.color}`).setScale(1.5);
-      const name = txt(this, x + 70, y + 54, `${t('lumiName', t('colors')[m.color])} #${i + 1}`, 16, '#f4f4f4').setOrigin(0.5, 0);
-      this.cards.add([bg, img, name]);
-      if (chosen) this.cards.add(txt(this, x + 70, y + 76, t('follows'), 15, '#1a1c2c').setOrigin(0.5, 0));
+      const img = this.add.image(x + 70, y + 28, texOf(m)).setScale(1.5);
+      // long names like "Chispérnaga amarilla" go on two lines
+      const name = txt(this, x + 70, y + 54, t('creatureName', m.species || 'lumi', m.color), 16, '#f4f4f4', { align: 'center', wordWrap: { width: 130 } }).setOrigin(0.5, 0);
+      const num = txt(this, x + 6, y + 4, `#${i + 1}`, 13, '#94b0c2');
+      this.cards.add([bg, img, name, num]);
+      // "Te sigue" fits under a one-line name; with a two-line name the green card says it alone
+      if (chosen && name.height < 26) this.cards.add(txt(this, x + 70, y + 76, t('follows'), 15, '#1a1c2c').setOrigin(0.5, 0));
     });
   }
 
