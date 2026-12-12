@@ -3,8 +3,9 @@ import { t, setLang, getLang } from '../i18n.js';
 import { txt, button, TITLE } from '../ui.js';
 import { fresh, store, wipe } from '../save.js';
 import { LUMI_COLORS } from '../logic.js';
+import { bindMute, isMuted, setMuted, playMusic } from '../audio.js';
 
-export const VERSION = 'v1';
+export const VERSION = 'v1.2';
 
 export class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
@@ -32,6 +33,12 @@ export class TitleScene extends Phaser.Scene {
     this.langBtn = button(this, 24, 24, 230, 44, '', () => { setLang(getLang() === 'es' ? 'en' : 'es'); this.refresh(); }, 0x5d275d);
     this.footer = txt(this, 24, 510, '', 18, '#94b0c2');
     txt(this, W - 24, 24, VERSION, 22, '#94b0c2').setOrigin(1, 0);
+    this.soundBtn = txt(this, W - 24, 56, '', 22, '#f4f4f4').setOrigin(1, 0).setInteractive({ useHandCursor: true });
+    const showSound = () => this.soundBtn.setText(isMuted() ? '♪ off (M)' : '♪ on (M)');
+    this.soundBtn.on('pointerdown', () => { setMuted(this.game, !isMuted()); showSound(); });
+    bindMute(this, showSound);
+    showSound();
+    playMusic(this, 'town');
     this.refresh();
 
     this.input.keyboard.once('keydown-ENTER', () => this.play(false));

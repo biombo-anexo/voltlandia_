@@ -4,6 +4,7 @@ import { store } from '../save.js';
 import { MAP, MAP_W, MAP_H, VOLTA_POS, START_POS } from '../data/map.js';
 import { TILE_KEYS, SOLID } from '../sprites.js';
 import { makeEncounter, needsTutorial, TUTORIAL_ENCOUNTER } from '../logic.js';
+import { playMusic } from '../audio.js';
 
 const T = 16;
 const STEP_MS = 150;
@@ -40,7 +41,8 @@ export class WorldScene extends Phaser.Scene {
     this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,ENTER,Z');
     this.moving = false;
     this.warnedGrass = false;
-    this.events.on('wake', (sys, result) => this.afterEncounter(result));
+    this.events.on('wake', (sys, result) => { playMusic(this, 'town'); this.afterEncounter(result); });
+    playMusic(this, 'town');
   }
 
   get ui() { return this.scene.get('UI'); }

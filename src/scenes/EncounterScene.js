@@ -4,6 +4,7 @@ import { txt, button, TITLE } from '../ui.js';
 import { store } from '../save.js';
 import { judge, hintNumbers, needsTutorial, RESISTORS, MAX_TRIES, LUMI_COLORS } from '../logic.js';
 import { colorBands, formatOhms } from '../solver.js';
+import { babble, bindMute, jingle, playMusic } from '../audio.js';
 
 const BAND_HEX = {
   black: 0x1a1c2c, brown: 0x8a4b2a, red: 0xd03030, orange: 0xf08a24, yellow: 0xf7e26b, green: 0x38b764,
@@ -45,6 +46,9 @@ export class EncounterScene extends Phaser.Scene {
     this.lumi = this.add.image(760, 205, `lumi-${this.enc.color}`).setScale(5);
     this.lumi.x = 1100;
     this.tweens.add({ targets: this.lumi, x: 760, duration: 500, ease: 'Back.out' });
+    playMusic(this, 'encounter');
+    bindMute(this);
+    this.time.delayedCall(350, () => babble(this, 'lumi', 'lumi lumi'));
     this.bob = this.tweens.add({ targets: this.lumi, y: 195, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.ohmito = this.add.image(650, 300, 'ohmito').setScale(3);
 
@@ -143,6 +147,7 @@ export class EncounterScene extends Phaser.Scene {
     this.sayCount++;
     this.msgPortrait.setVisible(portrait);
     this.msg.setX(portrait ? 96 : 40).setWordWrapWidth(portrait ? 810 : 870).setText(s);
+    if (portrait) babble(this, 'volta', s);
   }
 
   drawCircuit() {
@@ -249,6 +254,7 @@ export class EncounterScene extends Phaser.Scene {
     if (!free) this.tries--;
     if (r.outcome === 'burnt') {
       this.save.stats.burnt++;
+      jingle(this.game, 'burnt');
       this.cameras.main.shake(300, 0.01);
       this.time.delayedCall(250, () => { this.resetLight(); this.drawLed(true); this.smoke(); });
       this.tweens.add({ targets: this.lumi, x: 790, duration: 60, yoyo: true, repeat: 3 });
@@ -283,6 +289,8 @@ export class EncounterScene extends Phaser.Scene {
     if (perfect) this.save.stats.stars++;
     store(this.save);
     this.bob.stop();
+    jingle(this.game, 'capture');
+    this.time.delayedCall(1000, () => babble(this, 'ohmito', 'ohm ohm'));
     for (let i = 0; i < 14; i++) {
       const s = this.add.image(this.lumi.x, this.lumi.y, 'spark').setScale(4);
       const a = (i / 14) * Math.PI * 2;

@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { t } from '../i18n.js';
 import { txt } from '../ui.js';
+import { blip, bindMute, isMuted, setMuted } from '../audio.js';
+import { VOICES, voiceForPortrait } from '../voices.js';
 
 // Overlay on top of the world: mission HUD, dialog box, touch controls.
 export class UIScene extends Phaser.Scene {
@@ -33,8 +35,16 @@ export class UIScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-ENTER', () => this.advance());
     this.input.keyboard.on('keydown-Z', () => this.advance());
 
+    // sound switch (also the M key)
+    this.soundBtn = txt(this, 948, 12, '', 22, '#f4f4f4', { backgroundColor: '#1a1c2ccc', padding: { x: 8, y: 4 } })
+      .setOrigin(1, 0).setInteractive({ useHandCursor: true });
+    const showSound = () => this.soundBtn.setText(isMuted() ? '♪ off' : '♪ on');
+    this.soundBtn.on('pointerdown', () => { setMuted(this.game, !isMuted()); showSound(); });
+    bindMute(this, showSound);
+    showSound();
+
     if (this.sys.game.device.input.touch) this.makeTouchControls();
-    this.events.on('wake', () => this.refreshHud());
+    this.events.on('wake', () => { this.refreshHud(); showSound(); });
   }
 
   refreshHud() {
@@ -50,6 +60,7 @@ export class UIScene extends Phaser.Scene {
     this.onDone = done;
     this.dialogOpen = true;
     this.box.setVisible(true);
+    this.voice = voiceForPortrait(portrait);
     this.portrait.setVisible(!!portrait);
     if (portrait) this.portrait.setTexture(portrait);
     this.dialogText.setX(portrait ? 140 : 30).setWordWrapWidth(portrait ? 740 : 860);
@@ -68,6 +79,7 @@ export class UIScene extends Phaser.Scene {
       callback: () => {
         this.shown++;
         this.dialogText.setText(line.slice(0, this.shown));
+        if (this.shown % VOICES[this.voice].every === 1) blip(this.game, this.voice, line[this.shown - 1]);
         if (this.shown >= line.length) this.arrow.setVisible(true);
       },
     });
