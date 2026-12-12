@@ -6,6 +6,7 @@ import { VOICES, voiceForPortrait } from '../voices.js';
 import { openLessons } from './LessonScene.js';
 import { openBag } from './BagScene.js';
 import { makeMinimap } from '../minimap.js';
+import { makeDpad } from '../dpad.js';
 
 // Overlay on top of the world: mission HUD, dialog box, touch controls.
 export class UIScene extends Phaser.Scene {
@@ -163,15 +164,22 @@ export class UIScene extends Phaser.Scene {
   }
 
   makeTouchControls() {
+    const pad = makeDpad(this.touch);
+    // Let go of every arrow whenever the overlay stops or starts hearing fingers,
+    // and whenever a finger lifts anywhere, even off the button or the canvas.
+    ['sleep', 'wake', 'pause', 'resume'].forEach((e) => this.events.on(e, pad.releaseAll));
+    const lift = (p) => pad.release(p.id);
+    this.input.on('pointerup', lift).on('pointerupoutside', lift);
+    this.game.events.on('blur', pad.releaseAll);
+    this.events.once('shutdown', () => { this.game.events.off('blur', pad.releaseAll); pad.releaseAll(); });
     const mk = (x, y, label, key, size = 64) => {
       const b = this.add.rectangle(x, y, size, size, 0xf4f4f4, 0.25).setStrokeStyle(3, 0xf4f4f4, 0.6).setInteractive();
       txt(this, x, y, label, 30, '#f4f4f4').setOrigin(0.5).setAlpha(0.8);
-      const on = () => {
-        if (key === 'a') { if (this.dialogOpen) this.advance(); else this.touch.a = true; return; }
-        this.touch[key] = true;
-      };
-      const off = () => { if (key !== 'a') this.touch[key] = false; };
-      b.on('pointerdown', on).on('pointerup', off).on('pointerout', off);
+      if (key === 'a') {
+        b.on('pointerdown', () => { if (this.dialogOpen) this.advance(); else this.touch.a = true; });
+        return;
+      }
+      b.on('pointerdown', (p) => pad.press(p.id, key)).on('pointerout', (p) => pad.release(p.id));
     };
     mk(110, 380, '▲', 'up'); mk(110, 500, '▼', 'down'); mk(50, 440, '◀', 'left'); mk(170, 440, '▶', 'right');
     mk(880, 450, 'A', 'a', 84);
