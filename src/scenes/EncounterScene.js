@@ -29,6 +29,7 @@ const SCENERY = {
   lake: { sky: [0x3b6fb0, 0xbfe3ff], ground: 0x6aa85a, patch: 0x3b5dc9 },
   hills: { sky: [0x6a3d5a, 0xf0a060], ground: 0xc7a75a, patch: 0x8a6a4a },
   cave: { sky: [0x07060c, 0x231c36], ground: 0x3c3552, patch: 0x2f8f74 },
+  volcano: { sky: [0x2a0f12, 0xd9502e], ground: 0x3a2a2e, patch: 0xe86a2a },
 };
 
 export class EncounterScene extends Phaser.Scene {
@@ -127,7 +128,7 @@ export class EncounterScene extends Phaser.Scene {
     });
 
     const leds = this.enc.leds || 1;
-    this.say(t('ledVf', vfTotal(this.enc), leds, this.enc.vf) + ' · ' + t('battery') + ': ' + this.enc.volts + ' V' + (leds > 1 ? '. ' + t('twinNote') : ''));
+    this.say(t('ledVf', vfTotal(this.enc), leds, this.enc.vf) + ' · ' + t('battery') + ': ' + this.enc.volts + ' V' + (leds > 1 ? '. ' + t('twinNote', leds) : ''));
     this.refresh();
     if (needsTutorial(save)) this.startTutorial();
     this.cameras.main.fadeIn(250, 247, 226, 107);
@@ -216,6 +217,13 @@ export class EncounterScene extends Phaser.Scene {
       g.fillStyle(0x6e5a48).fillTriangle(0, 360, 260, 150, 520, 360).fillTriangle(380, 360, 680, 110, 960, 360);
       g.fillStyle(0x73eff7).fillRect(170, 250, 10, 110);
       g.lineStyle(3, 0x73eff7, 0.8).lineBetween(175, 250, 150, 215).lineBetween(150, 215, 190, 190);
+    } else if (zone === 'volcano') {
+      // a smoking cone and rivers of lava
+      g.fillStyle(0x4a2a2a).fillTriangle(260, 360, 520, 90, 780, 360);
+      g.fillStyle(0xff8a3a).fillTriangle(480, 130, 560, 130, 520, 90);
+      g.fillStyle(0xffcd75, 0.8).fillCircle(520, 80, 18);
+      for (let i = 0; i < 5; i++) g.fillStyle(0x6a5a5a, 0.5).fillCircle(500 + i * 18, 60 - i * 12, 14 + i * 3);
+      g.fillStyle(0xff6a2a).fillRect(0, 344, 960, 10);
     } else if (zone === 'cave') {
       g.fillStyle(0x16131f);
       for (let i = 0; i < 12; i++) g.fillTriangle(i * 85, 0, i * 85 + 50, 0, i * 85 + 25, 60 + (i % 3) * 30);
@@ -228,7 +236,11 @@ export class EncounterScene extends Phaser.Scene {
 
   /** Where the LEDs sit on the right wire: one in the middle, or two in series. */
   ledSpots() {
-    return (this.enc.leds || 1) > 1 ? [C.ledY - 38, C.ledY + 38] : [C.ledY];
+    const n = this.enc.leds || 1;
+    if (n === 1) return [C.ledY];
+    // two LEDs sit 76 px apart; three share the same wire 56 px apart
+    const gap = n === 2 ? 76 : 56;
+    return Array.from({ length: n }, (_, i) => C.ledY + (i - (n - 1) / 2) * gap);
   }
 
   drawCircuit() {

@@ -59,8 +59,9 @@ export function lessons(lang = 'es', enc) {
   const power = e.watts <= 0.2;
   const vfList = Object.entries(LUMI_COLORS).map(([c, v]) => `• ${COLOR_NAME[lang][c]} ≈ ${n(v.vf.toFixed(1))} V`).join('\n');
   // the worked example, for one LED or for two in series
-  const ledsEs = e.leds > 1 ? `dos LEDs ${COLOR_PLURAL.es[e.color]} de ${n(e.vfEach)} V en serie (${n(e.vfEach)} + ${n(e.vfEach)} = ${n(e.vf)} V)` : `LED ${COLOR_NAME.es[e.color]} de ${n(e.vf)} V`;
-  const ledsEn = e.leds > 1 ? `two ${COLOR_NAME.en[e.color]} ${n(e.vfEach)} V LEDs in series (${n(e.vfEach)} + ${n(e.vfEach)} = ${n(e.vf)} V)` : `a ${COLOR_NAME.en[e.color]} ${n(e.vf)} V LED`;
+  const sum = Array(e.leds || 1).fill(n(e.vfEach)).join(' + ');
+  const ledsEs = e.leds > 1 ? `${e.leds === 3 ? 'tres' : 'dos'} LEDs ${COLOR_PLURAL.es[e.color]} de ${n(e.vfEach)} V en serie (${sum} = ${n(e.vf)} V)` : `LED ${COLOR_NAME.es[e.color]} de ${n(e.vf)} V`;
+  const ledsEn = e.leds > 1 ? `${e.leds === 3 ? 'three' : 'two'} ${COLOR_NAME.en[e.color]} ${n(e.vfEach)} V LEDs in series (${sum} = ${n(e.vf)} V)` : `a ${COLOR_NAME.en[e.color]} ${n(e.vfEach)} V LED`;
 
   if (lang === 'es') return [
     { id: 'ohm', title: 'Ley de Ohm', pages: [

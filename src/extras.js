@@ -1,6 +1,6 @@
 // Pure rules for the side content: the rocks at Cueva Tesla, the hat shop and the Spark log.
 // No Phaser here, so it can be tested.
-import { SPECIES, SPECIES_IDS, ZONE_SPAWNS, LUMI_COLORS } from './logic.js';
+import { SPECIES, SPECIES_IDS, ZONE_SPAWNS, LUMI_COLORS, worldOf, worldsOpen } from './logic.js';
 
 // ---------- the rocks over the cave mouth ----------
 // A crystal charge cracks the rocks when the right current goes through it. The player
@@ -83,9 +83,12 @@ export const COLOR_HOMES = (() => {
   return out;
 })();
 
-export function logEntries(save) {
+/** The log's lines. A kind from a world that is still locked stays off the log. */
+export function logEntries(save, world) {
   const seen = save.seenSpecies || [];
-  return SPECIES_IDS.map((id) => {
+  const open = worldsOpen(save);
+  const ids = SPECIES_IDS.filter((id) => (world ? worldOf(id) === world : open.includes(worldOf(id))));
+  return ids.map((id) => {
     const mine = save.team.filter((m) => (m.species || 'lumi') === id);
     const status = mine.length ? 'caught' : seen.includes(id) ? 'seen' : 'unknown';
     const colors = SPECIES[id].colors;
@@ -99,9 +102,12 @@ export function logEntries(save) {
   });
 }
 
-/** How full the Spark log is: kinds caught, total kinds, and colours still missing among caught kinds. */
-export function logProgress(save) {
-  const list = logEntries(save);
+/**
+ * How full the Spark log is for one world (Voltlandia by default): kinds caught, total kinds,
+ * and colours still missing among caught kinds.
+ */
+export function logProgress(save, world = 'home') {
+  const list = logEntries(save, world);
   const caught = list.filter((e) => e.status === 'caught');
   return {
     kinds: caught.length,

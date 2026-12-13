@@ -1,6 +1,6 @@
 // What the people of Voltlandia remember: how many times you talked to them and which of
 // your deeds they already brought up. No Phaser here, so it can be tested.
-import { BOSS_IDS, GANG } from './bosses.js';
+import { HOME_BOSSES, GANG } from './bosses.js';
 import { logProgress } from './extras.js';
 import { SPECIES_IDS } from './logic.js';
 
@@ -20,7 +20,12 @@ export function eventsDone(save) {
   for (const sp of SPECIES_IDS) if (team.some((m) => (m.species || 'lumi') === sp)) done.add(`caught:${sp}`);
   if (log.kinds === log.total) done.add('allSpecies');
   if (log.kinds === log.total && log.missingColors === 0) done.add('logFull');
-  if (BOSS_IDS.every((b) => beaten.includes(b)) && done.has('logFull') && save.rocksGone) done.add('allDone');
+  if (HOME_BOSSES.every((b) => beaten.includes(b)) && done.has('logFull') && save.rocksGone) done.add('allDone');
+  // the Volcán Watt, which opens after the party
+  if (save.celebrated) done.add('volcanoOpen');
+  if (beaten.includes('heater')) done.add('heater');
+  const volc = logProgress(save, 'volcano');
+  if (done.has('heater') && volc.kinds === volc.total && volc.missingColors === 0) done.add('volcanoDone');
   return done;
 }
 
@@ -29,7 +34,7 @@ export const allDone = (save) => eventsDone(save).has('allDone');
 
 /** What each person cares about, in the order they would mention it. */
 export const INTERESTS = {
-  volta: ['burnt', 'hat', 'rocks', 'supercap', 'gang', 'esp32', 'allSpecies', 'logFull'],
+  volta: ['burnt', 'hat', 'rocks', 'supercap', 'gang', 'esp32', 'allSpecies', 'logFull', 'heater', 'volcanoDone'],
   pila: ['firstCatch', 'hat', 'allDone'],
   tendera: ['hat', 'allDone'],
   faraday: ['burnt', 'supercap', 'allDone'],
@@ -39,6 +44,7 @@ export const INTERESTS = {
   minera: ['rocks', 'caught:zaplet', 'allDone'],
   explorador: ['caught:crystalux', 'allDone'],
   amper: ['gang', 'esp32', 'allDone'],
+  brasa: ['caught:magmi', 'heater', 'volcanoDone'],
 };
 
 /** Lines of the first talk that no longer hold once a deed is done (line index → deed). */

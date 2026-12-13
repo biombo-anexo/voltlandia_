@@ -88,7 +88,8 @@ export function makeMinimap(scene, x, y) {
       const save = world.save;
       const shown = parts[0].visible;
       const inCave = world.area === 'cave';
-      const inLab = world.area === 'lab';
+      // the lab and the worlds that open later are one room each: the panel only shows their name
+      const inLab = world.area !== 'world' && !inCave;
       worldImg.setVisible(shown && !inCave && !inLab);
       caveImg.setVisible(shown && inCave);
       me.setVisible(shown && !inLab);
@@ -110,7 +111,8 @@ export function makeMinimap(scene, x, y) {
         const vx = Math.max(0, v.x / 16 * SCALE), vy = Math.max(0, v.y / 16 * SCALE);
         view.setPosition(mx + vx, my + vy).setSize(Math.min(MINI.w - vx, v.width / 16 * SCALE), Math.min(MINI.h - vy, v.height / 16 * SCALE));
       }
-      const text = `${t('zoneNames')[world.zone]} · ${save.zones.length}/${ZONE_IDS.length}`;
+      const found = save.zones.filter((z) => ZONE_IDS.includes(z)).length;
+      const text = ZONE_IDS.includes(world.zone) ? `${t('zoneNames')[world.zone]} · ${found}/${ZONE_IDS.length}` : t('zoneNames')[world.zone];
       if (label.text !== text) label.setText(text);
     },
   };

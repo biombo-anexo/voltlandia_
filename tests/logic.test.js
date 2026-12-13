@@ -60,19 +60,19 @@ test('tutorial runs only before the first Lumi and only once', () => {
   assert.equal(needsTutorial({ team: [{ species: 'lumi' }] }), false);
 });
 
-import { SPECIES, SPECIES_IDS, ZONE_SPAWNS, vfTotal, texOf, speciesCounts, LUMI_COLORS as COLORS6, RESISTORS as RS } from '../src/logic.js';
+import { SPECIES, SPECIES_IDS, ZONE_SPAWNS, vfTotal, texOf, speciesCounts, LUMI_COLORS as COLORS6, RESISTORS as RS, speciesIn } from '../src/logic.js';
 import { ZONE_IDS } from '../src/data/map.js';
 const ZONES = ZONE_IDS.filter((z) => z !== 'lab');
 
 test('there are six kinds of Spark and each one lives somewhere', () => {
-  assert.equal(SPECIES_IDS.length, 6);
+  assert.equal(speciesIn('home').length, 6);
   const found = new Set();
   for (const zone of ZONES) for (const [sp, color] of ZONE_SPAWNS[zone].kinds) {
     found.add(sp);
     assert.ok(SPECIES[sp].colors.includes(color), `${sp} can be ${color}`);
     assert.ok(COLORS6[color], `${color} is a known colour`);
   }
-  assert.deepEqual([...found].sort(), [...SPECIES_IDS].sort());
+  assert.deepEqual([...found].sort(), [...speciesIn('home')].sort());
 });
 
 test('every wild Spark in every zone can be caught with some resistor', () => {
@@ -102,7 +102,7 @@ test('textures and counts know the species', () => {
   assert.equal(texOf({ color: 'red' }), 'lumi-red');
   assert.equal(texOf({ species: 'zaplet', color: 'white' }, true), 'zaplet-white-glow');
   assert.deepEqual(speciesCounts([{ color: 'red' }, { species: 'gemelux', color: 'blue' }]),
-    { lumi: 1, sparkfly: 0, bloomled: 0, gemelux: 1, zaplet: 0, crystalux: 0 });
+    { lumi: 1, sparkfly: 0, bloomled: 0, gemelux: 1, zaplet: 0, crystalux: 0, magmi: 0 });
 });
 
 import { battleGuide } from '../src/logic.js';

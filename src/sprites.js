@@ -22,7 +22,7 @@ export const PAL = {
   s: '#f0c8a0', // skin
 };
 
-class Px {
+export class Px {
   constructor(w, h) { this.w = w; this.h = h; this.d = new Array(w * h).fill(null); }
   set(x, y, c) { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.d[y * this.w + x] = c; }
   get(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h ? this.d[y * this.w + x] : null; }
@@ -355,7 +355,7 @@ function hatBanner() {
 // the face every Chispa makes: 'happy' by default, 'scared' right after its LED burns
 let MOOD = 'happy';
 
-function eyes(p, cx, cy, gap = 3.5) {
+export function eyes(p, cx, cy, gap = 3.5) {
   const lx = Math.round(cx - gap - 1), rx = Math.round(cx + gap - 1);
   if (MOOD === 'scared') {
     // wide eyes with tiny pupils and worried brows
@@ -369,7 +369,7 @@ function eyes(p, cx, cy, gap = 3.5) {
   p.rect(lx + 1, cy + 1, 2, 2, PAL.k); p.rect(rx + 1, cy + 1, 2, 2, PAL.k);
 }
 
-function mouth(p, x, y, w, smile = false) {
+export function mouth(p, x, y, w, smile = false) {
   if (MOOD === 'scared') {
     // an open "oh!" mouth
     const mx = x + Math.floor(w / 2) - 1;

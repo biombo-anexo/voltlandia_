@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { t } from '../i18n.js';
 import { txt, button, TITLE } from '../ui.js';
 import { logEntries } from '../extras.js';
-import { LUMI_COLORS } from '../logic.js';
+import { LUMI_COLORS, worldsOpen } from '../logic.js';
 
 /** Open the Spark log over the scenes in `pause`; they come back when it closes. */
 export function openLog(caller, pause = []) {
@@ -18,15 +18,26 @@ export class LogScene extends Phaser.Scene {
   init(data) {
     this.resumeKeys = data.resume || [];
     this.closing = false;
+    this.world = data.world || null;
   }
 
   create() {
     const save = this.registry.get('save');
-    const list = logEntries(save);
+    // each world has its own page; it opens on the world the player is in
+    const here = this.scene.get('World');
+    const open = worldsOpen(save);
+    if (!this.world || !open.includes(this.world)) this.world = here && here.area === 'volcano' && open.includes('volcano') ? 'volcano' : 'home';
+    const list = logEntries(save, this.world);
     this.add.rectangle(0, 0, 960, 540, 0x1a1c2c, 0.8).setOrigin(0).setInteractive();
     this.add.rectangle(14, 14, 932, 512, 0x333c57).setOrigin(0).setStrokeStyle(4, 0xf4f4f4);
     txt(this, 34, 24, t('logTitle'), 30, '#f7e26b', { fontFamily: TITLE });
     button(this, 786, 24, 140, 44, t('close'), () => this.close(), 0xb13e53).label.setFontSize(20);
+    if (open.length > 1) {
+      const other = this.world === 'home' ? 'volcano' : 'home';
+      button(this, 556, 24, 214, 44, other === 'home' ? 'Voltlandia' : t('zoneNames').volcano, () => {
+        this.scene.restart({ resume: this.resumeKeys, world: other });
+      }, other === 'home' ? 0x38b764 : 0xd9502e).label.setFontSize(19);
+    }
     const seen = list.filter((e) => e.status !== 'unknown').length;
     const caught = list.filter((e) => e.status === 'caught').length;
     txt(this, 34, 70, t('logCount', seen, caught, list.length), 21, '#73eff7');
@@ -38,7 +49,7 @@ export class LogScene extends Phaser.Scene {
       this.add.rectangle(x, y, 288, 196, got ? 0x1a1c2c : 0x29293d).setOrigin(0).setStrokeStyle(3, got ? 0xf7e26b : 0x566c86);
       txt(this, x + 8, y + 4, `#${i + 1}`, 14, '#94b0c2');
       const color = e.caughtColors[0] || e.colors[0];
-      if (known) {
+      if (known && this.textures.exists(`${e.id}-${color}`)) {
         const img = this.add.image(x + 54, y + 62, `${e.id}-${color}`).setScale(1.6);
         if (!got) img.setTintFill(0x0d0e18);
       } else {

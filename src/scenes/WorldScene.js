@@ -14,6 +14,8 @@ import { bossOpen } from '../bosses.js';
 import { logProgress } from '../extras.js';
 import { npcLines, talkTo, allDone } from '../memory.js';
 import { reviewDue, reviewGiven } from '../explain.js';
+import { PORTAL, PORTAL_ARRIVE, inLaterWorld, loaded, loadVolcano } from '../worlds.js';
+import { Px } from '../sprites.js';
 
 // the door of the hat shop in Pueblo Ohm
 const SHOP_DOOR = { x: 47, y: 33 };
@@ -49,9 +51,15 @@ export class WorldScene extends Phaser.Scene {
     }));
 
     this.save = this.registry.get('save');
-    const pos = this.save.pos && !this.blocked(this.save.pos.x, this.save.pos.y) ? this.save.pos : START_POS;
+    // worlds that open later (the Volcán Watt) join once their file has loaded
+    this.worlds = {};
+    this.worldNpcs = [];
+    this.ready = false;
+    // a save made inside such a world starts at its portal while the world loads
+    const saved = this.save.pos && inLaterWorld(this.save.pos.y) ? PORTAL_ARRIVE : this.save.pos;
+    const pos = saved && !this.blocked(saved.x, saved.y) ? saved : START_POS;
     this.tile = { ...pos };
-    this.zone = zoneAt(this.tile.x, this.tile.y);
+    this.zone = this.zoneOf(this.tile.x, this.tile.y);
     this.explore();
     this.facing = 'down';
     this.player = this.add.sprite(0, 0, 'player-down-0').setOrigin(0.5, 0.75).setDepth(10);
@@ -76,15 +84,18 @@ export class WorldScene extends Phaser.Scene {
     this.rocks = this.add.image(CAVE_DOOR.x * T + 8, CAVE_DOOR.y * T + 8, 'rockpile').setDepth(8).setVisible(!this.save.rocksGone);
     // the people of Voltlandia, and the bosses waiting for a fight
     this.npcs = {};
-    NPCS.forEach((n) => {
-      const spr = this.add.sprite(n.x * T + 8, n.y * T + 12, n.tex).setOrigin(0.5, 0.75).setDepth(9);
-      if (n.id === 'supercap') spr.setScale(1.5).setOrigin(0.5, 0.65);
-      this.tweens.add({ targets: spr, y: spr.y - 1, duration: 600 + (n.x * 37) % 400, yoyo: true, repeat: -1 });
-      const bang = n.boss ? this.add.image(n.x * T + 8, n.y * T - (n.id === 'supercap' ? 20 : 12), 'bang').setDepth(11).setTint(0xff6b6b) : null;
-      if (bang) this.tweens.add({ targets: bang, y: bang.y - 3, duration: 300, yoyo: true, repeat: -1 });
-      this.npcs[n.id] = { n, spr, bang };
-    });
+    NPCS.forEach((n) => this.addNpc(n));
     this.refreshBosses();
+    // the lava portal to the Volcán Watt, next to Volta's house, once the party is over
+    if (!this.textures.exists('portal')) {
+      const p = new Px(16, 20);
+      p.disc(7.5, 10, 7.5, '#5d275d'); p.disc(7.5, 10, 6, '#b13e53'); p.disc(7.5, 10, 4.5, '#ef7d57');
+      p.disc(7.5, 10, 2.5, '#ffcd75'); p.disc(7.5, 10, 1, '#f4f4f4');
+      p.rect(2, 17, 12, 3, '#333c57'); p.outline();
+      this.textures.addCanvas('portal', p.canvas());
+    }
+    this.portal = this.add.image(PORTAL.x * T + 8, PORTAL.y * T + 8, 'portal').setDepth(9).setVisible(!!this.save.celebrated);
+    this.tweens.add({ targets: this.portal, scaleX: 0.9, angle: 6, duration: 700, yoyo: true, repeat: -1 });
     // the hat banner over the shop
     this.add.image(48 * T, 30 * T + 10, 'hatbanner').setDepth(11);
     // a star over the hat shop door
@@ -93,7 +104,7 @@ export class WorldScene extends Phaser.Scene {
 
     const cam = this.cameras.main;
     cam.setZoom(3).startFollow(this.player, true, 0.2, 0.2);
-    this.enterArea(areaOf(this.tile.y));
+    this.enterArea(this.areaAt(this.tile.y));
     cam.fadeIn(300, 26, 28, 44);
     // a new player first hears how to move and talk
     if (this.save.mission === 'none') this.time.delayedCall(500, () => this.ui && this.ui.say && this.ui.say(t('welcome', this.sys.game.device.input.touch), null));
@@ -103,13 +114,55 @@ export class WorldScene extends Phaser.Scene {
     this.warnedGrass = false;
     this.events.on('wake', (sys, result) => { this.playAreaMusic(); this.afterEncounter(result); this.refreshBosses(); this.time.delayedCall(450, () => this.maybeReview()); });
     this.events.on('resume', () => { this.refreshFollower(); this.refreshHat(); this.time.delayedCall(300, () => this.maybeReview()); });
+
+    this.ready = true;
+    Object.values(loaded).forEach((def) => this.registerWorld(def));
+    // after the party the volcano downloads in the background, so the portal is ready when you get there
+    if (this.save.celebrated) loadVolcano(this.game).catch(() => {});
+  }
+
+  /** One person or boss standing on the map. */
+  addNpc(n) {
+    const spr = this.add.sprite(n.x * T + 8, n.y * T + 12, n.tex).setOrigin(0.5, 0.75).setDepth(9);
+    if (n.id === 'supercap' || n.big) spr.setScale(1.5).setOrigin(0.5, 0.65);
+    this.tweens.add({ targets: spr, y: spr.y - 1, duration: 600 + (n.x * 37) % 400, yoyo: true, repeat: -1 });
+    const high = n.id === 'supercap' || n.big;
+    const bang = n.boss ? this.add.image(n.x * T + 8, n.y * T - (high ? 20 : 12), 'bang').setDepth(11).setTint(0xff6b6b) : null;
+    if (bang) this.tweens.add({ targets: bang, y: bang.y - 3, duration: 300, yoyo: true, repeat: -1 });
+    this.npcs[n.id] = { n, spr, bang };
+  }
+
+  /** A world from its own file joins the map: its tiles, people and boss. */
+  registerWorld(def) {
+    if (this.worlds[def.id]) return;
+    this.worlds[def.id] = def;
+    def.build(this);
+    (def.npcs || []).forEach((n) => { this.worldNpcs.push(n); this.addNpc(n); });
+    this.refreshBosses();
+    this.refreshFollower();
+  }
+
+  /** The loaded world a tile row belongs to, if any. */
+  worldAt(y) { return Object.values(this.worlds || {}).find((w) => y >= w.oy && y < w.oy + w.h) || null; }
+  areaAt(y) { const w = this.worldAt(y); return w ? w.id : areaOf(y); }
+  zoneOf(x, y) { const w = this.worldAt(y); return w ? w.zone : zoneAt(x, y); }
+  npcAt(x, y) { return npcAt(x, y) || (this.worldNpcs || []).find((n) => n.x === x && n.y === y) || null; }
+
+  /** Step into the lava portal: the volcano loads first if it has not yet. */
+  usePortal() {
+    const go = () => this.ui.say(t('portalEnter'), null, () => this.warp(this.worlds.volcano.arrive));
+    if (this.worlds.volcano) return go();
+    const ready = loadVolcano(this.game);
+    this.ui.say([t('portalLoading')], null, () => ready.then(() => { if (this.worlds.volcano) go(); }, () => this.ui.say([t('portalFailed')], null)));
   }
 
   /** Set the camera, darkness and music for the world or the cave. */
   enterArea(area) {
     this.area = area;
     const cam = this.cameras.main;
-    if (area === 'cave') cam.setBounds(0, CAVE_OY * T, CAVE_W * T, CAVE_H * T);
+    const w = this.worlds && this.worlds[area];
+    if (w) cam.setBounds(0, w.oy * T, w.w * T, w.h * T);
+    else if (area === 'cave') cam.setBounds(0, CAVE_OY * T, CAVE_W * T, CAVE_H * T);
     else if (area === 'lab') cam.setBounds(0, LAB_OY * T, LAB_W * T, LAB_H * T);
     else cam.setBounds(0, 0, MAP_W * T, MAP_H * T);
     this.dark.setVisible(area === 'cave');
@@ -117,7 +170,10 @@ export class WorldScene extends Phaser.Scene {
     if (this.ui && this.ui.setArea) this.ui.setArea(area);
   }
 
-  playAreaMusic() { playMusic(this, this.area === 'world' ? 'town' : 'cave'); }
+  playAreaMusic() {
+    const w = this.worlds && this.worlds[this.area];
+    playMusic(this, w ? w.music || 'cave' : this.area === 'world' ? 'town' : 'cave');
+  }
 
   /** Beaten bosses lose their red "!" and calm down. */
   refreshBosses() {
@@ -141,10 +197,10 @@ export class WorldScene extends Phaser.Scene {
       this.placePlayer();
       this.follower.setPosition(to.x * T + 8, to.y * T + 12).setAlpha(0);
       this.face(this.area === 'cave' ? 'down' : 'down');
-      this.enterArea(areaOf(to.y));
+      this.enterArea(this.areaAt(to.y));
       cam.centerOn(this.player.x, this.player.y);
       this.save.pos = { ...this.tile };
-      this.zone = zoneAt(to.x, to.y);
+      this.zone = this.zoneOf(to.x, to.y);
       const isNew = this.explore();
       store(this.save);
       if (this.ui.showZone) this.ui.showZone(this.zone, !!isNew);
@@ -188,13 +244,19 @@ export class WorldScene extends Phaser.Scene {
     this.time.delayedCall(450, () => this.ui.say([t('rocksGone')], null));
   }
 
-  charAt(x, y) { return charAt(x, y); }
+  charAt(x, y) {
+    const w = this.worldAt(y);
+    if (w) return (w.grid[y - w.oy] || '')[x] || w.wall;
+    return charAt(x, y);
+  }
 
   blocked(x, y) {
     if (x === VOLTA_POS.x && y === VOLTA_POS.y) return true;
-    if (npcAt(x, y)) return true;
+    if (this.npcAt(x, y)) return true;
     if (this.rocksHere(x, y)) return true;
-    return SOLID.has(this.charAt(x, y));
+    if (this.save.celebrated && x === PORTAL.x && y === PORTAL.y) return true;
+    const w = this.worldAt(y);
+    return w ? w.solid.has(this.charAt(x, y)) : SOLID.has(this.charAt(x, y));
   }
 
   update(time) {
@@ -249,6 +311,10 @@ export class WorldScene extends Phaser.Scene {
   /** Reveal the minimap around the player and note new zones. Returns the zone if it is new. */
   explore() {
     const s = this.save;
+    if (this.worldAt(this.tile.y)) {
+      if (!s.zones.includes(this.zone)) { s.zones.push(this.zone); return this.zone; }
+      return null;
+    }
     if (areaOf(this.tile.y) === 'cave') s.seenCave = reveal(s.seenCave, this.tile.x, this.tile.y - CAVE_OY, 4, 3, 'cave');
     else s.seen = reveal(s.seen, this.tile.x, this.tile.y);
     if (!s.zones.includes(this.zone)) { s.zones.push(this.zone); return this.zone; }
@@ -257,17 +323,20 @@ export class WorldScene extends Phaser.Scene {
 
   arrived() {
     this.save.pos = { ...this.tile };
-    const zone = zoneAt(this.tile.x, this.tile.y);
+    const zone = this.zoneOf(this.tile.x, this.tile.y);
     const changed = zone !== this.zone;
     this.zone = zone;
     const isNew = this.explore();
     store(this.save);
     if (changed && this.ui.showZone) this.ui.showZone(zone, !!isNew);
     const here = this.charAt(this.tile.x, this.tile.y);
-    if (here === 'C') return this.warp(CAVE_ARRIVE);
-    if (here === 'X') return this.warp(WORLD_ARRIVE);
-    if (here === 'Y') return this.warp(TOWN_ARRIVE);
-    if (!ENCOUNTER.has(here)) return;
+    const w = this.worldAt(this.tile.y);
+    // a world's own exit leads back to the portal; its letters don't mean the town's doors
+    if (w) { if (here === w.exit) return this.warp(PORTAL_ARRIVE); }
+    else if (here === 'C') return this.warp(CAVE_ARRIVE);
+    else if (here === 'X') return this.warp(WORLD_ARRIVE);
+    else if (here === 'Y') return this.warp(TOWN_ARRIVE);
+    if (!(w ? w.encounter : ENCOUNTER).has(here)) return;
     if (this.save.mission === 'none') {
       if (!this.warnedGrass) { this.warnedGrass = true; this.ui.say(t('grassBefore'), null); }
       return;
@@ -280,8 +349,11 @@ export class WorldScene extends Phaser.Scene {
     const x = this.tile.x + dx, y = this.tile.y + dy;
     const ch = this.charAt(x, y);
     if (x === VOLTA_POS.x && y === VOLTA_POS.y) return this.talkVolta();
-    const npc = npcAt(x, y);
+    const npc = this.npcAt(x, y);
     if (npc) return this.talkNpc(npc);
+    if (this.save.celebrated && x === PORTAL.x && y === PORTAL.y) return this.usePortal();
+    const w = this.worldAt(y);
+    if (w && w.interact && w.interact(this, x, y, ch)) return;
     if (ch === 's' || ch === 'S') return this.ui.say(t('signText', SIGNS[`${x},${y}`]), null);
     if (this.rocksHere(x, y)) return this.rocksPuzzle();
     if (ch === 'D' && x === SHOP_DOOR.x && y === SHOP_DOOR.y) return this.ui.say(t('shopDoor'), null, () => openShop(this, ['World', 'UI']));
@@ -290,7 +362,7 @@ export class WorldScene extends Phaser.Scene {
       if (this.save.mission !== 'done') return this.ui.say(t('labClosed'), null);
       return this.ui.say([...t('labEnter'), t('labEnterWorkshop')], null, () => this.warp(LAB_ARRIVE));
     }
-    if (TOOLS[ch] && areaOf(y) === 'lab') return this.useTool(TOOLS[ch]);
+    if (TOOLS[ch] && this.areaAt(y) === 'lab') return this.useTool(TOOLS[ch]);
   }
 
   /** A bench, rack or oscilloscope in the lab: Volta explains it the first time, then it opens. */
@@ -393,7 +465,13 @@ export class WorldScene extends Phaser.Scene {
       });
     }
     this.tweens.add({ targets: this.volta, angle: 8, duration: 140, yoyo: true, repeat: 5, onComplete: () => this.volta.setAngle(0) });
-    this.ui.say(t('voltaCelebrate', s.name, s.stats), 'volta-portrait');
+    this.ui.say(t('voltaCelebrate', s.name, s.stats), 'volta-portrait', () => {
+      // the portal to the Volcán Watt lights up next to the house
+      this.portal.setVisible(true).setAlpha(0);
+      this.tweens.add({ targets: this.portal, alpha: 1, duration: 600 });
+      this.cameras.main.shake(400, 0.004);
+    });
+    loadVolcano(this.game).catch(() => {});
   }
 
   startEncounter() {
@@ -413,6 +491,8 @@ export class WorldScene extends Phaser.Scene {
     const f = followerOf(this.save);
     if (!f) return this.follower.setVisible(false);
     const tex = texOf(f);
+    // a Chispa from a world that is still loading waits until its drawing arrives
+    if (!this.textures.exists(tex)) return this.follower.setVisible(false);
     if (!this.follower.visible || this.follower.texture.key !== tex) {
       this.follower.setTexture(tex).setVisible(true);
       if (this.followerTile.x === this.tile.x && this.followerTile.y === this.tile.y) this.follower.setAlpha(0);

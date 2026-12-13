@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { t } from '../i18n.js';
-import { speciesCounts } from '../logic.js';
+import { speciesCounts, worldsOpen, worldOf } from '../logic.js';
 import { txt } from '../ui.js';
 import { blip, bindMute, isMuted, setMuted, jingle } from '../audio.js';
 import { VOICES, voiceForPortrait } from '../voices.js';
@@ -15,6 +15,13 @@ import { padDirection, PAD } from '../dpad.js';
 import { touchpad } from '../touchpad.js';
 
 // Overlay on top of the world: mission HUD, dialog box, touch controls.
+/** Kinds caught among the worlds open to the player, and how many kinds those worlds have. */
+function openCounts(save) {
+  const open = worldsOpen(save);
+  const counts = Object.fromEntries(Object.entries(speciesCounts(save.team)).filter(([k]) => open.includes(worldOf(k))));
+  return [counts, Object.keys(counts).length];
+}
+
 export class UIScene extends Phaser.Scene {
   constructor() { super('UI'); }
 
@@ -98,7 +105,7 @@ export class UIScene extends Phaser.Scene {
   refreshHud() {
     const save = this.registry.get('save');
     this.missionText.setText(save.mission === 'done' ? t('hudMissionDone') : save.mission === 'none' ? t('hudMissionStart') : t('hudMission'));
-    this.teamText.setText(`${save.name ? save.name + '  ·  ' : ''}${t('hudTeam', save.team.length, speciesCounts(save.team))}  ·  ★ ${wallet(save)}`);
+    this.teamText.setText(`${save.name ? save.name + '  ·  ' : ''}${t('hudTeam', save.team.length, ...openCounts(save))}  ·  ★ ${wallet(save)}`);
     // the box grows with the text, so the name, the team and the stars always fit
     this.hud[0].setSize(Math.max(380, Math.max(this.missionText.width, this.teamText.width) + 26), 64);
     this.hud.forEach((o) => o.setVisible(save.mission !== 'none'));

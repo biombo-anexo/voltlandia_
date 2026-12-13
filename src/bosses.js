@@ -8,6 +8,7 @@ import { RESISTORS } from './logic.js';
  *  - 'ohm':     current through a resistor after a part keeps vf volts, in mA: (volts - vf) / R.
  *  - 'tau':     time constant of a resistor charging a capacitor of c farads, in seconds: R × C.
  *  - 'divider': voltage across rb in a divider fed by volts, in V: volts × rb / (R + rb).
+ *  - 'power':   power the resistor turns into heat, in W: volts² / R.
  * part: what the circuit drawing shows on the right side.
  */
 export const BOSSES = {
@@ -32,19 +33,31 @@ export const BOSSES = {
   cap: { tex: 'gang-cap', hp: 1, tries: 4, stars: 1, phases: [{ kind: 'tau', part: 'cap', volts: 5, c: 0.001, lo: 0.5, hi: 1.5 }] },
   transistor: { tex: 'gang-transistor', hp: 1, tries: 4, stars: 1, phases: [{ kind: 'ohm', part: 'base', volts: 5, vf: 0.7, lo: 0.5, hi: 2 }] },
   pot: { tex: 'gang-pot', hp: 1, tries: 4, stars: 1, phases: [{ kind: 'divider', part: 'divider', volts: 9, rb: 1000, lo: 2.5, hi: 3.5 }] },
+  // the Volcán Watt's guardian: a heater that only cools down when the power is just right
+  heater: {
+    tex: 'boss-heater', world: 'volcano', hp: 3, tries: 6, stars: 5,
+    phases: [
+      { kind: 'power', part: 'heater', volts: 12, lo: 1, hi: 2 },
+      { kind: 'power', part: 'heater', volts: 24, lo: 4, hi: 6 },
+      { kind: 'power', part: 'heater', volts: 12, lo: 0.1, hi: 0.2 },
+    ],
+  },
 };
 export const BOSS_IDS = Object.keys(BOSSES);
+/** Bosses of Voltlandia itself; the ones of unlockable worlds don't count for finishing it. */
+export const HOME_BOSSES = BOSS_IDS.filter((id) => !BOSSES[id].world);
 export const GANG = ['diode', 'cap', 'transistor', 'pot'];
 
 /** The reading of a phase's circuit with this resistor, in the phase's unit. */
 export function bossValue(ph, ohms) {
   if (ph.kind === 'tau') return ohms * ph.c;
   if (ph.kind === 'divider') return (ph.volts * ph.rb) / (ohms + ph.rb);
+  if (ph.kind === 'power') return (ph.volts * ph.volts) / ohms;
   return ((ph.volts - (ph.vf || 0)) / ohms) * 1000;
 }
 
 /** The unit the reading is shown in. */
-export const bossUnit = (ph) => (ph.kind === 'tau' ? 's' : ph.kind === 'divider' ? 'V' : 'mA');
+export const bossUnit = (ph) => ({ tau: 's', divider: 'V', power: 'W' })[ph.kind] || 'mA';
 
 /** True when more resistance makes the reading bigger (only the RC time does). */
 export const growsWithR = (ph) => ph.kind === 'tau';
@@ -61,6 +74,7 @@ export function bossJudge(ph, ohms) {
 export function bossRange(ph) {
   let a, b;
   if (ph.kind === 'tau') { a = ph.lo / ph.c; b = ph.hi / ph.c; }
+  else if (ph.kind === 'power') { a = (ph.volts * ph.volts) / ph.hi; b = (ph.volts * ph.volts) / ph.lo; }
   else if (ph.kind === 'divider') { a = (ph.volts * ph.rb) / ph.hi - ph.rb; b = (ph.volts * ph.rb) / ph.lo - ph.rb; }
   else { const spare = ph.volts - (ph.vf || 0); a = (spare / ph.hi) * 1000; b = (spare / ph.lo) * 1000; }
   return [Math.round(a), Math.round(b)];

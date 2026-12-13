@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { t } from '../i18n.js';
 import { txt, button, TITLE } from '../ui.js';
 import { store } from '../save.js';
-import { followerOf, speciesCounts, SPECIES_IDS, texOf } from '../logic.js';
+import { followerOf, speciesCounts, SPECIES_IDS, texOf, worldsOpen, worldOf } from '../logic.js';
 import { babble } from '../audio.js';
 import { openLessons } from './LessonScene.js';
 import { openLog } from './LogScene.js';
@@ -39,10 +39,13 @@ export class BagScene extends Phaser.Scene {
     const counts = speciesCounts(this.save.team);
     txt(this, 34, 74, t('bagStats', wallet(this.save), s.connects, s.burnt), 20, '#f4f4f4');
     // the kinds of Spark caught so far; the ones still missing stay a mystery
-    const found = SPECIES_IDS.filter((k) => counts[k]).length;
-    const line = SPECIES_IDS.map((k) => (counts[k] ? `${t('speciesNames')[k]} ${counts[k]}` : '???')).join('  ·  ');
-    const kinds = txt(this, 34, 100, `${t('bagSpecies')} ${found}/${SPECIES_IDS.length}:  ${line}`, 19, '#73eff7');
+    // only the kinds of the worlds that are open: the volcano's stay hidden until it opens
+    const ids = SPECIES_IDS.filter((k) => worldsOpen(this.save).includes(worldOf(k)));
+    const found = ids.filter((k) => counts[k]).length;
+    const line = ids.map((k) => (counts[k] ? `${t('speciesNames')[k]} ${counts[k]}` : '???')).join('  ·  ');
+    const kinds = txt(this, 34, 100, `${t('bagSpecies')} ${found}/${ids.length}:  ${line}`, 19, '#73eff7');
     if (kinds.width > 890) kinds.setFontSize(17);
+    if (kinds.width > 890) kinds.setFontSize(15);
 
     // team grid
     this.add.rectangle(30, 136, 900, 262, 0x1a1c2c).setOrigin(0).setStrokeStyle(3, 0x94b0c2);

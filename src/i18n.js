@@ -16,7 +16,7 @@ const S = {
       hills: ['CERRO TESLA', 'Cuidado con las bobinas Tesla: chispean todo el tiempo.', 'Las Centellas son LEDs blancos que piden 3,2 V. Baterías de 12 V.', 'Al sureste, en la montaña, hay una cueva.'],
       cave: ['CUEVA TESLA', 'Aquí no llega el sol. Solo brillan los cristales y el musgo.', 'En el musgo se esconden los Cristalux, LEDs violetas y blancos. Y quizá algún Gemelux.', 'La salida está arriba, por donde entraste.'],
     })[zone || 'town'],
-    zoneNames: { town: 'Pueblo Ohm', forest: 'Bosque Ánodo', meadow: 'Pradera Serie', lake: 'Lago Capacitor', hills: 'Cerro Tesla', cave: 'Cueva Tesla', lab: 'Laboratorio de Volta' },
+    zoneNames: { town: 'Pueblo Ohm', forest: 'Bosque Ánodo', meadow: 'Pradera Serie', lake: 'Lago Capacitor', hills: 'Cerro Tesla', cave: 'Cueva Tesla', lab: 'Laboratorio de Volta', volcano: 'Volcán Watt' },
     discovered: (z) => `¡Descubriste ${z}!`,
     zonesCount: (n) => `${n}/7 zonas`,
     compass: ['N', 'S', 'E', 'O'],
@@ -74,14 +74,20 @@ const S = {
       esp32: '¡Venciste al ESP32! Mi laboratorio vuelve a ser mío. Gracias de verdad.',
       allSpecies: '¡Ya tienes las seis especies de Chispa en tu Bitácora!',
       logFull: '¡Tu Bitácora está completa: todas las especies y todos los colores!',
+      heater: '¡Enfriaste al Calentador del Volcán Watt! Calcular la potencia, P = V² ÷ R, es lo que evita que las cosas se quemen.',
+      volcanoDone: '¡Tienes todas las Magmi en tu Bitácora y el volcán está en calma! Eres la mejor exploradora, el mejor explorador que conozco.',
     },
     voltaCelebrate: (name, st) => [
       `¡${name}! ¡Lo lograste! Venciste a los seis jefes, abriste la cueva y llenaste la Bitácora entera.`,
       `Hiciste ${st.connects} conexiones y ganaste ${st.stars} estrellas. ${st.burnt ? `Quemaste ${st.burnt} ${st.burnt === 1 ? 'LED' : 'LEDs'} por el camino, y de cada uno aprendiste algo.` : 'Y no quemaste ni un solo LED. ¡Impresionante!'}`,
       'Cuando llegaste no sabías qué era una resistencia. Hoy calculas corrientes, constantes de tiempo y divisores de voltaje.',
       '¡Todo Voltlandia está de fiesta por ti! Gracias por cuidar a cada Chispa.',
+      '¿Sentiste eso? Con tanta energía despertó el Volcán Watt. Se abrió un portal de lava al lado de mi casa. ¡Ve a verlo!',
     ],
-    voltaAfterParty: (name) => [`¡Hola, ${name}! Todavía tengo confeti en el bigote.`, 'Puedes seguir atrapando Chispas y repasando en mis Clases cuando quieras.'],
+    voltaAfterParty: (name) => [`¡Hola, ${name}! Todavía tengo confeti en el bigote.`, 'El portal de lava junto a mi casa lleva al Volcán Watt. Allá viven las Magmi, con tres LEDs en serie.', 'Puedes seguir atrapando Chispas y repasando en mis Clases cuando quieras.'],
+    portalLoading: 'El portal está calentándose... Espera un momento.',
+    portalFailed: 'El portal no encendió. Revisa tu conexión y vuelve a intentarlo.',
+    portalEnter: ['Un portal de lava zumba con calor.', 'Del otro lado está el Volcán Watt.'],
     // when a talk line no longer holds
     npcAlt: {
       pescador: { 1: '¡Gracias a ti el muelle izquierdo vuelve a ser de todos! Desde que venciste al Supercondensador, los Gemelux pican otra vez.' },
@@ -149,6 +155,9 @@ const S = {
       if (d.kind === 'tau') {
         lines.push(`Un condensador tarda en cargarse una constante de tiempo: τ = R × C.`);
         lines.push(`τ = ${ohmsText} × ${n(d.c)} F = ${valueText} s.`);
+      } else if (d.kind === 'power') {
+        lines.push('La resistencia convierte la energía en calor. Su potencia es P = V² ÷ R.');
+        lines.push(`P = ${n(d.volts)} V × ${n(d.volts)} V ÷ ${ohmsText} = ${valueText} W.`);
       } else if (d.kind === 'divider') {
         lines.push(`En un divisor, la salida es: V × Rb ÷ (R + Rb).`);
         lines.push(`${d.volts} V × ${d.rb} Ω ÷ (${ohmsText} + ${d.rb} Ω) = ${valueText} V.`);
@@ -163,7 +172,9 @@ const S = {
         ? (d.dir === 'up' ? 'Más resistencia = carga más lenta = τ más grande. Sube con ▶.' : 'Menos resistencia = carga más rápida = τ más pequeño. Baja con ◀.')
         : d.kind === 'divider'
           ? (d.dir === 'up' ? 'Más resistencia arriba = menos voltaje en la salida. Sube con ▶.' : 'Menos resistencia arriba = más voltaje en la salida. Baja con ◀.')
-          : (d.dir === 'up' ? 'Más resistencia = menos corriente. Sube con ▶.' : 'Menos resistencia = más corriente. Baja con ◀.'));
+          : d.kind === 'power'
+            ? (d.dir === 'up' ? 'Más resistencia = menos corriente = menos calor. Sube con ▶.' : 'Menos resistencia = más corriente = más calor. Baja con ◀.')
+            : (d.dir === 'up' ? 'Más resistencia = menos corriente. Sube con ▶.' : 'Menos resistencia = más corriente. Baja con ◀.'));
       if (d.range) lines.push(`Sirve cualquier resistencia entre ${d.range[0]} Ω y ${d.range[1]} Ω.`);
       return { title: '¿Qué pasó? Repasemos la cuenta', lines };
     },
@@ -200,7 +211,7 @@ const S = {
         'Te abro la clase de serie y paralelo.',
       ],
     }[topic] || []),
-    hudTeam: (n, counts) => `Chispas: ${n} · ${Object.values(counts || {}).filter(Boolean).length}/6 especies`,
+    hudTeam: (n, counts, total = 6) => `Chispas: ${n} · ${Object.values(counts || {}).filter(Boolean).length}/${total} especies`,
     hudMission: 'Misión: atrapa una Lumi',
     hudMissionStart: 'Misión: habla con Profe Volta (el del !)',
     welcome: (touch) => [
@@ -218,11 +229,11 @@ const S = {
     colorFor: (sp, c) => (['gemelux', 'crystalux', 'bloomled'].includes(sp)
       ? { red: 'rojo', yellow: 'amarillo', green: 'verde', blue: 'azul', white: 'blanco', violet: 'violeta' }[c]
       : S.es.colors[c]),
-    speciesNames: { lumi: 'Lumi', sparkfly: 'Chispérnaga', bloomled: 'Floreled', gemelux: 'Gemelux', zaplet: 'Centella', crystalux: 'Cristalux' },
+    speciesNames: { lumi: 'Lumi', sparkfly: 'Chispérnaga', bloomled: 'Floreled', gemelux: 'Gemelux', zaplet: 'Centella', crystalux: 'Cristalux', magmi: 'Magmi' },
     creatureName: (sp, c) => `${S.es.speciesNames[sp || 'lumi']} ${S.es.colorFor(sp || 'lumi', c)}`,
-    twinNote: 'Tiene dos LEDs en serie: suma sus voltajes.',
+    twinNote: (n = 2) => `Tiene ${n === 3 ? 'tres' : 'dos'} LEDs en serie: suma sus voltajes.`,
     battery: 'Batería',
-    ledVf: (vf, leds = 1, each = vf) => (leds > 1 ? `${leds} LEDs: ${each} V + ${each} V = ${vf} V` : `LED: necesita ${vf} V`),
+    ledVf: (vf, leds = 1, each = vf) => (leds > 1 ? `${leds} LEDs: ${Array(leds).fill(each).join(' V + ')} V = ${vf} V` : `LED: necesita ${vf} V`),
     current: (ma) => `Corriente: ${ma}`,
     pickR: 'Elige la resistencia',
     connect: 'Conectar',
@@ -232,7 +243,7 @@ const S = {
     keys: '← → cambia la resistencia · Enter conecta · H pista',
     hints: (h) => [
       h.leds > 1
-        ? `Este tiene ${h.leds} LEDs en serie. Entre los dos toman ${h.vfEach} + ${h.vfEach} = ${h.vf} V. ¿Cuánto le sobra a la resistencia?`
+        ? `Este tiene ${h.leds} LEDs en serie. Entre ${h.leds === 3 ? 'los tres' : 'los dos'} toman ${Array(h.leds).fill(h.vfEach).join(' + ')} = ${h.vf} V. ¿Cuánto le sobra a la resistencia?`
         : `¿Cuánto voltaje le sobra a la resistencia después de que el LED toma sus ${h.vf} V?`,
       `A la resistencia le quedan ${h.volts} − ${h.vf} = ${h.spare} V. Una Lumi feliz quiere unos ${h.ma} mA.`,
       `R = V / I = ${h.spare} V ÷ 0,015 A ≈ ${h.ideal} Ω. El valor comercial que mejor sirve es ${h.best} Ω.`,
@@ -378,7 +389,7 @@ const S = {
       transistor: ['La base toma 0,7 V. Con 5 V, dale a la base entre 0,5 y 2 mA: I = (5 − 0,7) ÷ R.'],
       pot: ['Divisor con 9 V: tu resistencia R arriba y 1 kΩ abajo. Haz que abajo queden entre 2,5 y 3,5 V: V = 9 × 1000 ÷ (R + 1000).'],
     })[id][i],
-    bossReading: (kind, v) => (kind === 'tau' ? `τ = ${v} s` : kind === 'divider' ? `Salida: ${v} V` : `Corriente: ${v} mA`),
+    bossReading: (kind, v) => (kind === 'tau' ? `τ = ${v} s` : kind === 'divider' ? `Salida: ${v} V` : kind === 'power' ? `Potencia: ${v} W` : `Corriente: ${v} mA`),
     bossTarget: (lo, hi, unit) => `Meta: ${String(lo).replace('.', ',')} a ${String(hi).replace('.', ',')} ${unit}`,
     bossHit: (last) => (last ? '¡Golpe final!' : '¡Le diste! Perdió un punto de energía.'),
     bossMiss: (dir, kind) => (dir === 'up'
@@ -450,7 +461,7 @@ const S = {
       hills: ['TESLA HILLS', 'Watch out for the Tesla coils: they spark all the time.', 'Zaplets are white LEDs that need 3.2 V. 12 V batteries.', 'To the southeast, in the mountain, there is a cave.'],
       cave: ['TESLA CAVE', "The sun doesn't reach here. Only the crystals and the moss glow.", 'Crystaluxes hide in the moss: violet and white LEDs. Maybe a Gemelux too.', 'The way out is up, where you came in.'],
     })[zone || 'town'],
-    zoneNames: { town: 'Ohm Town', forest: 'Anode Forest', meadow: 'Series Meadow', lake: 'Capacitor Lake', hills: 'Tesla Hills', cave: 'Tesla Cave', lab: "Volta's Lab" },
+    zoneNames: { town: 'Ohm Town', forest: 'Anode Forest', meadow: 'Series Meadow', lake: 'Capacitor Lake', hills: 'Tesla Hills', cave: 'Tesla Cave', lab: "Volta's Lab", volcano: 'Watt Volcano' },
     discovered: (z) => `You found ${z}!`,
     zonesCount: (n) => `${n}/7 zones`,
     compass: ['N', 'S', 'E', 'W'],
@@ -507,14 +518,20 @@ const S = {
       esp32: 'You beat the ESP32! My lab is mine again. Thank you, truly.',
       allSpecies: 'You have all six kinds of Spark in your Log!',
       logFull: 'Your Log is complete: every kind and every colour!',
+      heater: 'You cooled down the Watt Volcano Heater! Working out the power, P = V² ÷ R, is what keeps things from burning.',
+      volcanoDone: 'You have every Magmi in your Log and the volcano is calm! You are the best explorer I know.',
     },
     voltaCelebrate: (name, st) => [
       `${name}! You did it! You beat all six bosses, opened the cave and filled the whole Log.`,
       `You made ${st.connects} connections and earned ${st.stars} stars. ${st.burnt ? `You burnt ${st.burnt} ${st.burnt === 1 ? 'LED' : 'LEDs'} along the way, and you learned something from each one.` : 'And you did not burn a single LED. Impressive!'}`,
       'When you arrived you did not know what a resistor was. Now you work out currents, time constants and voltage dividers.',
       'All of Voltlandia is celebrating you! Thank you for looking after every Spark.',
+      'Did you feel that? All that energy woke up the Watt Volcano. A lava portal opened next to my house. Go and see it!',
     ],
-    voltaAfterParty: (name) => [`Hi, ${name}! I still have confetti in my moustache.`, 'You can keep catching Sparks and going over my Lessons whenever you like.'],
+    voltaAfterParty: (name) => [`Hi, ${name}! I still have confetti in my moustache.`, 'The lava portal next to my house leads to the Watt Volcano. Magmis live there, with three LEDs in series.', 'You can keep catching Sparks and going over my Lessons whenever you like.'],
+    portalLoading: 'The portal is warming up... Wait a moment.',
+    portalFailed: 'The portal did not light up. Check your connection and try again.',
+    portalEnter: ['A lava portal hums with heat.', 'The Watt Volcano is on the other side.'],
     npcAlt: {
       pescador: { 1: 'Thanks to you the left dock belongs to everyone again! Since you beat the Supercapacitor, the Gemeluxes are biting again.' },
       minera: { 0: "I'm Marta, a Tesla Hills miner. You're the one who blew up the rocks at the cave!", 1: 'A good parallel circuit let the right current through. Now the cave is open to everyone.' },
@@ -579,6 +596,9 @@ const S = {
       if (d.kind === 'tau') {
         lines.push('A capacitor takes one time constant to charge: τ = R × C.');
         lines.push(`τ = ${ohmsText} × ${d.c} F = ${valueText} s.`);
+      } else if (d.kind === 'power') {
+        lines.push('The resistor turns energy into heat. Its power is P = V² ÷ R.');
+        lines.push(`P = ${d.volts} V × ${d.volts} V ÷ ${ohmsText} = ${valueText} W.`);
       } else if (d.kind === 'divider') {
         lines.push('In a divider, the output is: V × Rb ÷ (R + Rb).');
         lines.push(`${d.volts} V × ${d.rb} Ω ÷ (${ohmsText} + ${d.rb} Ω) = ${valueText} V.`);
@@ -593,7 +613,9 @@ const S = {
         ? (d.dir === 'up' ? 'More resistance = slower charge = bigger τ. Raise it with ▶.' : 'Less resistance = faster charge = smaller τ. Lower it with ◀.')
         : d.kind === 'divider'
           ? (d.dir === 'up' ? 'More resistance on top = less voltage at the output. Raise it with ▶.' : 'Less resistance on top = more voltage at the output. Lower it with ◀.')
-          : (d.dir === 'up' ? 'More resistance = less current. Raise it with ▶.' : 'Less resistance = more current. Lower it with ◀.'));
+          : d.kind === 'power'
+            ? (d.dir === 'up' ? 'More resistance = less current = less heat. Raise it with ▶.' : 'Less resistance = more current = more heat. Lower it with ◀.')
+            : (d.dir === 'up' ? 'More resistance = less current. Raise it with ▶.' : 'Less resistance = more current. Lower it with ◀.'));
       if (d.range) lines.push(`Any resistor between ${d.range[0]} Ω and ${d.range[1]} Ω works.`);
       return { title: 'What happened? Let us go over the math', lines };
     },
@@ -630,7 +652,7 @@ const S = {
         'I am opening the series and parallel lesson.',
       ],
     }[topic] || []),
-    hudTeam: (n, counts) => `Sparks: ${n} · ${Object.values(counts || {}).filter(Boolean).length}/6 kinds`,
+    hudTeam: (n, counts, total = 6) => `Sparks: ${n} · ${Object.values(counts || {}).filter(Boolean).length}/${total} kinds`,
     hudMission: 'Mission: catch a Lumi',
     hudMissionStart: 'Mission: talk to Profe Volta (the one with the !)',
     welcome: (touch) => [
@@ -645,11 +667,11 @@ const S = {
     wild: (sp, c) => `A wild ${S.en.colors[c]} ${S.en.speciesNames[sp]} appeared!`,
     colors: { red: 'red', yellow: 'yellow', green: 'green', blue: 'blue', white: 'white', violet: 'violet' },
     colorFor: (sp, c) => S.en.colors[c],
-    speciesNames: { lumi: 'Lumi', sparkfly: 'Sparkfly', bloomled: 'Bloomled', gemelux: 'Gemelux', zaplet: 'Zaplet', crystalux: 'Crystalux' },
+    speciesNames: { lumi: 'Lumi', sparkfly: 'Sparkfly', bloomled: 'Bloomled', gemelux: 'Gemelux', zaplet: 'Zaplet', crystalux: 'Crystalux', magmi: 'Magmi' },
     creatureName: (sp, c) => `${S.en.colors[c]} ${S.en.speciesNames[sp || 'lumi']}`.replace(/^./, (l) => l.toUpperCase()),
-    twinNote: 'It has two LEDs in series: add up their voltages.',
+    twinNote: (n = 2) => `It has ${n === 3 ? 'three' : 'two'} LEDs in series: add up their voltages.`,
     battery: 'Battery',
-    ledVf: (vf, leds = 1, each = vf) => (leds > 1 ? `${leds} LEDs: ${each} V + ${each} V = ${vf} V` : `LED: needs ${vf} V`),
+    ledVf: (vf, leds = 1, each = vf) => (leds > 1 ? `${leds} LEDs: ${Array(leds).fill(each).join(' V + ')} V = ${vf} V` : `LED: needs ${vf} V`),
     current: (ma) => `Current: ${ma}`,
     pickR: 'Pick the resistor',
     connect: 'Connect',
@@ -659,7 +681,7 @@ const S = {
     keys: '← → change resistor · Enter connects · H hint',
     hints: (h) => [
       h.leds > 1
-        ? `This one has ${h.leds} LEDs in series. Together they take ${h.vfEach} + ${h.vfEach} = ${h.vf} V. How much is left for the resistor?`
+        ? `This one has ${h.leds} LEDs in series. Together they take ${Array(h.leds).fill(h.vfEach).join(' + ')} = ${h.vf} V. How much is left for the resistor?`
         : `How much voltage is left for the resistor after the LED takes its ${h.vf} V?`,
       `The resistor gets ${h.volts} − ${h.vf} = ${h.spare} V. A happy Lumi wants about ${h.ma} mA.`,
       `R = V / I = ${h.spare} V ÷ 0.015 A ≈ ${h.ideal} Ω. The best standard value is ${h.best} Ω.`,
@@ -802,7 +824,7 @@ const S = {
       transistor: ['The base takes 0.7 V. With 5 V, give the base 0.5 to 2 mA: I = (5 − 0.7) ÷ R.'],
       pot: ['Divider on 9 V: your resistor R on top and 1 kΩ below. Leave 2.5 to 3.5 V across the bottom: V = 9 × 1000 ÷ (R + 1000).'],
     })[id][i],
-    bossReading: (kind, v) => (kind === 'tau' ? `τ = ${v} s` : kind === 'divider' ? `Output: ${v} V` : `Current: ${v} mA`),
+    bossReading: (kind, v) => (kind === 'tau' ? `τ = ${v} s` : kind === 'divider' ? `Output: ${v} V` : kind === 'power' ? `Power: ${v} W` : `Current: ${v} mA`),
     bossTarget: (lo, hi, unit) => `Target: ${lo} to ${hi} ${unit}`,
     bossHit: (last) => (last ? 'Final blow!' : 'Hit! It lost one energy point.'),
     bossMiss: (dir, kind) => (dir === 'up'
@@ -862,6 +884,27 @@ const S = {
 
 Object.assign(S.es, WS.es);
 Object.assign(S.en, WS.en);
+
+/**
+ * Add texts from a world that loads later (the Volcán Watt). Maps such as speciesNames are
+ * merged; a function keyed by id first (like bossGoal) answers for the new ids and keeps the old ones.
+ */
+export function addTexts(more) {
+  for (const [l, entries] of Object.entries(more)) {
+    const base = S[l];
+    if (!base) continue;
+    for (const [k, v] of Object.entries(entries)) {
+      const old = base[k];
+      if (typeof old === 'function' && v && typeof v === 'object' && !Array.isArray(v)) {
+        base[k] = (id, ...rest) => (id in v ? (typeof v[id] === 'function' ? v[id](...rest) : Array.isArray(v[id]) && rest.length ? v[id][rest[0]] : v[id]) : old(id, ...rest));
+      } else if (old && typeof old === 'object' && !Array.isArray(old) && v && typeof v === 'object' && !Array.isArray(v)) {
+        base[k] = { ...old, ...v };
+      } else {
+        base[k] = v;
+      }
+    }
+  }
+}
 
 let lang = 'es';
 export function initLang(saved) {

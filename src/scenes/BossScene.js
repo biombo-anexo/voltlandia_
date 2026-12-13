@@ -214,6 +214,11 @@ export class BossScene extends Phaser.Scene {
     } else if (ph.part === 'button') {
       gr.lineBetween(px, by - 30, px, by - 10).lineBetween(px, by + 10, px, by + 30).lineBetween(px - 14, by - 14, px, by + 10);
       gr.fillStyle(0xb13e53).fillCircle(px - 14, by - 16, 5);
+    } else if (ph.part === 'heater') {
+      // a heating coil: a zigzag that glows red-hot
+      gr.lineStyle(4, 0xd9502e);
+      for (let i = 0; i < 6; i++) gr.lineBetween(px - 12 + (i % 2) * 24, by - 26 + i * 9, px + 12 - (i % 2) * 24, by - 17 + i * 9);
+      label(px + 54, by, `${String(ph.volts).replace('.', getLang() === 'es' ? ',' : '.')} V`, '#b13e53');
     } else if (ph.part === 'divider') {
       gr.fillStyle(0xe0c08a).fillRect(px - 12, by - 30, 24, 60).lineStyle(2, 0x1a1c2c).strokeRect(px - 12, by - 30, 24, 60);
       label(px + 54, by, '1 kΩ', '#257179');

@@ -24,8 +24,16 @@ export const SPECIES = {
   gemelux: { leds: 2, colors: ['blue', 'green', 'violet'] },
   zaplet: { leds: 1, colors: ['white'] },
   crystalux: { leds: 1, colors: ['violet', 'white'] },
+  // lives only in the Volcán Watt, the world that opens after Profe Volta's party
+  magmi: { leds: 3, colors: ['red', 'yellow', 'green'], world: 'volcano' },
 };
 export const SPECIES_IDS = Object.keys(SPECIES);
+/** Which world a kind of Chispa lives in: 'home' (Voltlandia) or an unlockable world. */
+export const worldOf = (id) => (SPECIES[id] && SPECIES[id].world) || 'home';
+/** The kinds of Chispa of one world. */
+export const speciesIn = (world) => SPECIES_IDS.filter((id) => worldOf(id) === world);
+/** Worlds the player can visit: home always, the volcano once Volta has celebrated. */
+export const worldsOpen = (save) => (save && save.celebrated ? ['home', 'volcano'] : ['home']);
 /** Texture key of a Chispa, with an optional "-glow". */
 export const texOf = (m, glow) => `${m.species || 'lumi'}-${m.color}${glow ? '-glow' : ''}`;
 /** Total voltage its LEDs take together. */
@@ -47,6 +55,7 @@ export const ZONE_SPAWNS = {
   lake: { kinds: [['gemelux', 'blue'], ['gemelux', 'green'], ['lumi', 'blue'], ['lumi', 'blue']], volts: [9, 12] },
   hills: { kinds: [['zaplet', 'white'], ['zaplet', 'white'], ['lumi', 'red'], ['lumi', 'blue']], volts: [12] },
   cave: { kinds: [['crystalux', 'violet'], ['crystalux', 'white'], ['gemelux', 'violet'], ['zaplet', 'white']], volts: [9, 12] },
+  volcano: { kinds: [['magmi', 'red'], ['magmi', 'yellow'], ['magmi', 'green'], ['magmi', 'red'], ['zaplet', 'white']], volts: [12] },
 };
 
 export function makeEncounter(rand = Math.random, zone) {

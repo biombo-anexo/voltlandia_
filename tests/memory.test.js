@@ -67,6 +67,7 @@ test('stale lines are replaced on a first talk and the deed is not told twice', 
 });
 
 test('every interest has words in both languages', () => {
+  installVolcano(); // Brasa's words come with the volcano file
   for (const lang of ['es', 'en']) {
     setLang(lang);
     for (const [id, deeds] of Object.entries(INTERESTS)) {
@@ -85,7 +86,7 @@ test('everything done is noticed', () => {
   assert.ok(allDone(s));
   s.rocksGone = false;
   assert.ok(!allDone(s));
-  const t2 = full(); t2.team.pop();
+  const t2 = full(); t2.team = t2.team.filter((m) => m.species !== 'crystalux' || m.color !== 'white');
   assert.ok(!allDone(t2));
 });
 
@@ -101,6 +102,7 @@ test('the log lists missing colours with their biome', () => {
 
 import { explainMiss, explainBoss, topicOfBoss, noteMistake, reviewDue, reviewGiven, REVIEW_AT } from '../src/explain.js';
 import { BOSSES } from '../src/bosses.js';
+import { installVolcano } from './helpers/volcano.js';
 
 test('Volta explains a burnt LED with the real numbers', () => {
   setLang('es');
