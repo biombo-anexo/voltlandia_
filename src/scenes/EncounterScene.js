@@ -7,6 +7,7 @@ import { colorBands, formatOhms } from '../solver.js';
 import { babble, bindMute, jingle, playMusic } from '../audio.js';
 import { openLessons } from './LessonScene.js';
 import { markSeen, firstOfKind } from '../extras.js';
+import { labReading, labNudge } from '../lab.js';
 
 const BAND_HEX = {
   black: 0x1a1c2c, brown: 0x8a4b2a, red: 0xd03030, orange: 0xf08a24, yellow: 0xf7e26b, green: 0x38b764,
@@ -46,6 +47,9 @@ export class EncounterScene extends Phaser.Scene {
     this.tutBox = null;
     this.misses = 0;
     this.arrowMark = null;
+    this.labOpen = false;
+    this.labUsed = false;
+    this.labBox = null;
   }
 
   create() {
@@ -71,6 +75,9 @@ export class EncounterScene extends Phaser.Scene {
     // Profe Volta's full explanation, with this Lumi's numbers
     this.theoryBtn = button(this, W - 24 - 170, 64, 170, 44, t('theory') + (this.sys.game.device.input.touch ? '' : ' (T)'), () => this.theory(), 0x3b5dc9);
     this.theoryBtn.label.setFontSize(20);
+    // Volta's Lab: the resistor calculator built with Shelled
+    this.labBtn = button(this, W - 24 - 170 - 12 - 120, 64, 120, 44, t('lab') + (this.sys.game.device.input.touch ? '' : ' (L)'), () => this.openLab(), 0x257179);
+    this.labBtn.label.setFontSize(20);
 
     this.drawCircuit();
 
@@ -98,12 +105,14 @@ export class EncounterScene extends Phaser.Scene {
     k.on('keydown-RIGHT', () => this.change(1));
     k.on('keydown-A', () => this.change(-1));
     k.on('keydown-D', () => this.change(1));
-    k.on('keydown-ENTER', () => (this.teaching ? this.nextStep() : this.finished ? this.exit() : this.connect()));
-    k.on('keydown-SPACE', () => (this.teaching ? this.nextStep() : this.finished ? this.exit() : this.connect()));
+    k.on('keydown-ENTER', () => (this.labOpen ? this.useLab() : this.teaching ? this.nextStep() : this.finished ? this.exit() : this.connect()));
+    k.on('keydown-SPACE', () => (this.labOpen ? this.useLab() : this.teaching ? this.nextStep() : this.finished ? this.exit() : this.connect()));
     k.on('keydown-H', () => this.hint());
     k.on('keydown-T', () => this.theory());
-    k.on('keydown-ESC', () => this.flee());
+    k.on('keydown-ESC', () => (this.labOpen ? this.closeLab() : this.flee()));
+    k.on('keydown-L', () => (this.labOpen ? this.closeLab() : this.openLab()));
     this.input.on('pointerdown', (pointer, over) => {
+      if (this.labOpen) return; // the lab's own buttons handle presses
       if (over && over.length && !this.teaching) return; // a button handles its own press
       if (this.teaching) { if (this.time.now - this.stepAt > 250) this.nextStep(); return; }
       if (this.finished && this.time.now - this.finishedAt > 300) this.exit();
@@ -276,6 +285,7 @@ export class EncounterScene extends Phaser.Scene {
     [this.prevBtn, this.nextBtn, this.connectBtn, this.fleeBtn].forEach((b) => b.setEnabled(can));
     this.hintBtn.setEnabled(can && this.hintLevel <= 3);
     this.theoryBtn.setEnabled(!this.busy && !this.teaching && !this.exiting);
+    this.labBtn.setEnabled(can);
   }
 
   resetLight() {
@@ -349,6 +359,11 @@ export class EncounterScene extends Phaser.Scene {
         if (this.sayCount !== mine || this.finished) return;
         this.say(t('guide', guide), true);
         this.pointArrow(guide.dir);
+        if (labNudge(this.tries) && !this.labUsed) {
+          const last = this.sayCount;
+          this.pulse(this.labBtn);
+          this.time.delayedCall(4200, () => { if (this.sayCount === last && !this.finished) this.say(t('labNudge'), true); });
+        }
         if (free) {
           const again = this.sayCount;
           this.time.delayedCall(4200, () => { if (this.sayCount === again && !this.finished) this.say(t('tutAfter'), true); });
@@ -374,7 +389,7 @@ export class EncounterScene extends Phaser.Scene {
 
   capture() {
     this.clearArrow();
-    const perfect = this.hintLevel === 0;
+    const perfect = this.hintLevel === 0 && !this.labUsed;
     const newKind = firstOfKind(this.save, this.enc.species || 'lumi');
     if (newKind) this.save.stats.stars++;
     this.save.team.push({ species: this.enc.species || 'lumi', color: this.enc.color, at: Date.now() });
@@ -418,6 +433,69 @@ export class EncounterScene extends Phaser.Scene {
     this.save.stats.hints++;
     store(this.save);
     this.refresh();
+  }
+
+  /** Open Volta's Lab: Shelled's calculator worked out for this Spark. Using it costs the perfect-capture star, like a hint. */
+  openLab() {
+    if (this.busy || this.finished || this.teaching || this.labOpen) return;
+    const r = labReading(this.enc);
+    if (!r.enoughVoltage || r.index < 0) return;
+    this.clearArrow();
+    this.labOpen = true;
+    this.busy = true;
+    this.lab = r;
+    if (!this.labUsed) { this.labUsed = true; this.save.stats.hints++; store(this.save); }
+    const box = this.add.container(0, 0).setDepth(60);
+    const shade = this.add.rectangle(0, 0, 960, 540, 0x1a1c2c, 0.7).setOrigin(0).setInteractive();
+    const X = 150, Y = 40, PW = 660, PH = 400;
+    const panel = this.add.rectangle(X, Y, PW, PH, 0x29366f).setOrigin(0).setStrokeStyle(4, 0x73eff7);
+    const title = txt(this, X + 24, Y + 18, t('labTitle'), 30, '#73eff7', { fontFamily: TITLE });
+    const sub = txt(this, X + 24, Y + 58, t('labSub'), 20, '#a7f070');
+    const leds = this.enc.leds || 1;
+    const facts = txt(this, X + 24, Y + 96, t('labFacts', this.enc.volts, this.enc.vf, leds, r.targetmA), 22, '#f4f4f4', { wordWrap: { width: PW - 48 } });
+    const tile = (i, label, value, color) => {
+      const tx = X + 24 + i * 208;
+      const bg = this.add.rectangle(tx, Y + 150, 196, 100, 0x333c57).setOrigin(0).setStrokeStyle(3, color);
+      const l = txt(this, tx + 12, Y + 162, label, 18, '#94b0c2');
+      const v = txt(this, tx + 12, Y + 192, value, 34, '#73eff7', { fontFamily: TITLE });
+      return [bg, l, v];
+    };
+    const tiles = [
+      ...tile(0, t('labIdeal'), `${Math.round(r.ideal)} Ω`, 0x566c86),
+      ...tile(1, t('labUse'), formatOhms(r.ohms), 0xffcd75),
+      ...tile(2, t('labCurrent'), `${r.mA.toFixed(1).replace('.', t('decimal'))} mA`, 0x566c86),
+    ];
+    const formula = txt(this, X + 24, Y + 268, t('labFormula', this.enc.volts, this.enc.vf, leds, r.targetmA, Math.round(r.ideal)), 20, '#f4f4f4', { wordWrap: { width: PW - 48 } });
+    const use = button(this, X + 24, Y + PH - 76, 300, 56, t('labUseBtn'), () => this.useLab(), 0x38b764);
+    const close = button(this, X + PW - 24 - 200, Y + PH - 76, 200, 56, t('labClose'), () => this.closeLab(), 0x566c86);
+    box.add([shade, panel, title, sub, facts, ...tiles, formula, use, close]);
+    this.labBox = box;
+    this.say(t('labHello'), true);
+    this.refresh();
+  }
+
+  /** Put the lab's E12 resistor on the circuit. */
+  useLab() {
+    if (!this.labOpen) return;
+    this.rIndex = this.lab.index;
+    this.closeLab();
+    this.resetLight();
+    this.drawLed(false);
+    this.say(t('labPlaced', formatOhms(this.ohms)), true);
+    this.refresh();
+  }
+
+  closeLab() {
+    if (!this.labOpen) return;
+    this.labOpen = false;
+    this.busy = false;
+    if (this.labBox) { this.labBox.destroy(); this.labBox = null; }
+    this.refresh();
+  }
+
+  /** Make a button throb a few times so the eye finds it. */
+  pulse(btn) {
+    this.tweens.add({ targets: btn, scale: 1.08, duration: 220, yoyo: true, repeat: 3, onComplete: () => btn.setScale(1) });
   }
 
   theory() {
