@@ -34,3 +34,15 @@ test('battles and boss fights forget an old explanation panel when they start', 
     assert.match(src.slice(at, src.indexOf('\n  }\n', at)), /this\.explainClose = null/);
   }
 });
+
+// v6 lost WorldScene.startBoss while the talk code still called it, so every boss fight
+// crashed. Every this.method(...) the town calls must be defined in the town.
+test('the town defines every method it calls on itself', () => {
+  const src = readFileSync(new URL('../src/scenes/WorldScene.js', import.meta.url), 'utf8');
+  const called = new Set([...src.matchAll(/this\.([a-zA-Z_]\w*)\(/g)].map((m) => m[1]));
+  const phaser = new Set(['add', 'make', 'tweens', 'time', 'scene', 'cameras', 'registry', 'events', 'input', 'textures', 'sys', 'game']);
+  for (const name of called) {
+    if (phaser.has(name)) continue;
+    assert.match(src, new RegExp(`\\n  (get )?${name}\\(`), `WorldScene calls this.${name}() but does not define it`);
+  }
+});

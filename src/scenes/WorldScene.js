@@ -320,6 +320,20 @@ export class WorldScene extends Phaser.Scene {
     if (!bossOpen(n.boss, beaten)) return this.ui.say(t('bossLocked'), null);
     this.startBoss(n.boss);
   }
+
+  /** A boss fight: the town sleeps while the Boss scene runs, and wakes when it ends. */
+  startBoss(id) {
+    this.inEncounter = true;
+    const cam = this.cameras.main;
+    cam.shake(250, 0.006);
+    cam.flash(250, 177, 62, 83);
+    this.time.delayedCall(320, () => {
+      this.scene.sleep('UI');
+      this.scene.sleep();
+      this.scene.launch('Boss', { id });
+    });
+  }
+
   talkVolta() {
     // Volta turns to face the player
     this.volta.setFlipX(this.tile.x < VOLTA_POS.x);
