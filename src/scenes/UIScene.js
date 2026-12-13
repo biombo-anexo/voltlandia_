@@ -39,7 +39,9 @@ export class UIScene extends Phaser.Scene {
     this.dialogText = txt(this, 140, 18, '', 26, '#1a1c2c', { wordWrap: { width: 760 }, lineSpacing: 6 });
     this.arrow = txt(this, 890, 100, '▼', 22, '#b13e53');
     this.tweens.add({ targets: this.arrow, y: 106, duration: 400, yoyo: true, repeat: -1 });
-    this.box.add([bg, this.portrait, this.dialogText, this.arrow]);
+    // how to go on, always in sight above the box
+    const goHint = txt(this, 918, -28, t('dialogHint'), 18, '#f4f4f4', { stroke: '#1a1c2c', strokeThickness: 5 }).setOrigin(1, 0);
+    this.box.add([bg, this.portrait, this.dialogText, this.arrow, goHint]);
     bg.setInteractive().on('pointerdown', () => this.advance());
 
     this.input.keyboard.on('keydown-SPACE', () => this.advance());
@@ -48,13 +50,19 @@ export class UIScene extends Phaser.Scene {
 
     // minimap in the top-right corner; the buttons sit under it
     this.minimap = makeMinimap(this, 768, 10);
-    const pillY = this.minimap.bottom + 8;
+    const pillY = this.minimap.bottom + 6;
+    // small buttons that still take a finger: the touch area reaches past the drawn label
+    const bigHit = (o) => {
+      const padY = Math.max(0, (52 - o.height) / 2);
+      return o.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-4, -padY, o.width + 8, o.height + padY * 2), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+    };
     this.zoneToast = txt(this, 480, 96, '', 30, '#f7e26b', { fontFamily: '"Pixelify Sans", monospace', stroke: '#1a1c2c', strokeThickness: 6 })
       .setOrigin(0.5).setAlpha(0).setDepth(20);
 
     // sound switch (also the M key)
-    this.soundBtn = txt(this, 948, pillY, '', 22, '#f4f4f4', { backgroundColor: '#1a1c2ccc', padding: { x: 8, y: 4 } })
-      .setOrigin(1, 0).setInteractive({ useHandCursor: true });
+    this.soundBtn = txt(this, 948, pillY, '', 16, '#f4f4f4', { backgroundColor: '#1a1c2cbb', padding: { x: 6, y: 2 } })
+      .setOrigin(1, 0);
+    bigHit(this.soundBtn);
     const showSound = () => { this.soundBtn.setText(isMuted() ? '♪ off' : '♪ on'); if (this.layoutPills) this.layoutPills(); };
     this.soundBtn.on('pointerdown', () => { setMuted(this.game, !isMuted()); showSound(); });
     bindMute(this, showSound);
@@ -62,15 +70,16 @@ export class UIScene extends Phaser.Scene {
 
     // Profe Volta's lessons and the bag (also the L and I keys)
     const touch = this.sys.game.device.input.touch;
-    const pill = (label, onPress) => txt(this, 0, pillY, label, 22, '#f7e26b', { backgroundColor: '#5d275dee', padding: { x: 10, y: 4 } })
-      .setOrigin(1, 0).setInteractive({ useHandCursor: true }).on('pointerdown', onPress);
+    const pill = (label, onPress) => bigHit(txt(this, 0, pillY, label, 16, '#f7e26b', { backgroundColor: '#5d275dbb', padding: { x: 6, y: 2 } })
+      .setOrigin(1, 0)).on('pointerdown', onPress);
     this.lessonsBtn = pill(t('lessonsBtn') + (touch ? '' : ' (L)'), () => this.openLessons());
     this.bagBtn = pill(t('bagBtn') + (touch ? '' : ' (I)'), () => this.openBag());
     this.logBtn = pill(t('logBtn') + (touch ? '' : ' (B)'), () => this.openLog());
     this.layoutPills = () => {
-      this.lessonsBtn.setX(this.soundBtn.x - this.soundBtn.width - 8);
-      this.bagBtn.setX(this.lessonsBtn.x - this.lessonsBtn.width - 8);
-      this.logBtn.setX(this.bagBtn.x - this.bagBtn.width - 8);
+      this.lessonsBtn.setX(this.soundBtn.x - this.soundBtn.width - 6);
+      this.bagBtn.setX(this.lessonsBtn.x - this.lessonsBtn.width - 6);
+      this.logBtn.setX(this.bagBtn.x - this.bagBtn.width - 6);
+      [this.soundBtn, this.lessonsBtn, this.bagBtn, this.logBtn].forEach((o) => o && o.input && bigHit(o));
     };
     this.layoutPills();
     this.refreshHud();
@@ -85,7 +94,7 @@ export class UIScene extends Phaser.Scene {
 
   refreshHud() {
     const save = this.registry.get('save');
-    this.missionText.setText(save.mission === 'done' ? t('hudMissionDone') : t('hudMission'));
+    this.missionText.setText(save.mission === 'done' ? t('hudMissionDone') : save.mission === 'none' ? t('hudMissionStart') : t('hudMission'));
     this.teamText.setText(`${save.name ? save.name + '  ·  ' : ''}${t('hudTeam', save.team.length, speciesCounts(save.team))}  ·  ★ ${wallet(save)}`);
     // the box grows with the text, so the name, the team and the stars always fit
     this.hud[0].setSize(Math.max(380, Math.max(this.missionText.width, this.teamText.width) + 26), 64);
@@ -99,6 +108,9 @@ export class UIScene extends Phaser.Scene {
     const world = this.scene.get('World');
     if (this.minimap && world && world.tile && world.save) this.minimap.update(world);
     if (world && world.zone) this.weather.set(world.zone);
+    // the corner buttons fade while the player walks, so they cover less of the world
+    const a = world && this.time.now - (world.lastMoveAt || -1e9) < 700 ? 0.35 : 1;
+    [this.soundBtn, this.lessonsBtn, this.bagBtn, this.logBtn].forEach((o) => o && o.alpha !== a && o.setAlpha(a));
   }
 
   /** A banner with the zone's name when the player walks into it. */
@@ -151,6 +163,9 @@ export class UIScene extends Phaser.Scene {
     const line = this.lines.shift();
     this.full = line;
     this.shown = 0;
+    // a long line gets a smaller font, so it always fits in the box
+    this.dialogText.setFontSize('34px').setText(line);
+    for (let px = 32; this.dialogText.height > 118 && px >= 24; px -= 2) this.dialogText.setFontSize(`${px}px`);
     this.dialogText.setText('');
     this.arrow.setVisible(false);
     if (this.typer) this.typer.remove();

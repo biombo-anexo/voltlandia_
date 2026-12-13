@@ -88,9 +88,15 @@ export function makeMinimap(scene, x, y) {
       const save = world.save;
       const shown = parts[0].visible;
       const inCave = world.area === 'cave';
-      worldImg.setVisible(shown && !inCave);
+      const inLab = world.area === 'lab';
+      worldImg.setVisible(shown && !inCave && !inLab);
       caveImg.setVisible(shown && inCave);
-      if (inCave) {
+      me.setVisible(shown && !inLab);
+      if (inLab) {
+        // the lab is one room: the panel only shows its name
+        volta.setVisible(false);
+        view.setVisible(false);
+      } else if (inCave) {
         if (save.seenCave !== drawnCave) drawCave(save.seenCave);
         volta.setVisible(false);
         view.setVisible(false);

@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
 import { t } from '../i18n.js';
 import { store } from '../save.js';
-import { MAP, MAP_W, MAP_H, CAVE, CAVE_W, CAVE_H, CAVE_OY, CAVE_ARRIVE, WORLD_ARRIVE, CAVE_DOOR, VOLTA_POS, START_POS, SIGNS, zoneAt, reveal, charAt, areaOf } from '../data/map.js';
+import { MAP, MAP_W, MAP_H, CAVE, CAVE_W, CAVE_H, CAVE_OY, CAVE_ARRIVE, WORLD_ARRIVE, CAVE_DOOR, VOLTA_POS, START_POS, SIGNS, zoneAt, reveal, charAt, areaOf, LAB, LAB_W, LAB_H, LAB_OY, LAB_ARRIVE, TOWN_ARRIVE, NPCS, npcAt } from '../data/map.js';
 import { TILE_KEYS, SOLID, ENCOUNTER } from '../sprites.js';
 import { makeEncounter, needsTutorial, TUTORIAL_ENCOUNTER, followerOf, texOf } from '../logic.js';
 import { playMusic } from '../audio.js';
 import { openBlast } from './BlastScene.js';
 import { openShop } from './ShopScene.js';
+import { openLessons } from './LessonScene.js';
+import { bossOpen } from '../bosses.js';
 
 // the door of the hat shop in Pueblo Ohm
 const SHOP_DOOR = { x: 47, y: 33 };
@@ -29,6 +31,8 @@ export class WorldScene extends Phaser.Scene {
     layer(MAP, 0);
     // the cave lives below the world, out of the camera's sight until the player goes in
     layer(CAVE, CAVE_OY);
+    // Volta's lab sits even further down, behind the door of his house
+    layer(LAB, LAB_OY);
     // in the cave only a circle of light around the player is visible, and the crystals glow
     this.dark = this.add.image(0, 0, 'dark').setDepth(20).setVisible(false);
     CAVE.forEach((row, y) => [...row].forEach((c, x) => {
@@ -65,6 +69,19 @@ export class WorldScene extends Phaser.Scene {
 
     // rocks over the mouth of Cueva Tesla, until the crystal charge cracks them
     this.rocks = this.add.image(CAVE_DOOR.x * T + 8, CAVE_DOOR.y * T + 8, 'rockpile').setDepth(8).setVisible(!this.save.rocksGone);
+    // the people of Voltlandia, and the bosses waiting for a fight
+    this.npcs = {};
+    NPCS.forEach((n) => {
+      const spr = this.add.sprite(n.x * T + 8, n.y * T + 12, n.tex).setOrigin(0.5, 0.75).setDepth(9);
+      if (n.id === 'supercap') spr.setScale(1.5).setOrigin(0.5, 0.65);
+      this.tweens.add({ targets: spr, y: spr.y - 1, duration: 600 + (n.x * 37) % 400, yoyo: true, repeat: -1 });
+      const bang = n.boss ? this.add.image(n.x * T + 8, n.y * T - (n.id === 'supercap' ? 20 : 12), 'bang').setDepth(11).setTint(0xff6b6b) : null;
+      if (bang) this.tweens.add({ targets: bang, y: bang.y - 3, duration: 300, yoyo: true, repeat: -1 });
+      this.npcs[n.id] = { n, spr, bang };
+    });
+    this.refreshBosses();
+    // the hat banner over the shop
+    this.add.image(48 * T, 30 * T + 10, 'hatbanner').setDepth(11);
     // a star over the hat shop door
     const star = this.add.image(SHOP_DOOR.x * T + 8, SHOP_DOOR.y * T - 6, 'shopstar').setDepth(11);
     this.tweens.add({ targets: star, y: star.y - 2, duration: 600, yoyo: true, repeat: -1 });
@@ -73,11 +90,13 @@ export class WorldScene extends Phaser.Scene {
     cam.setZoom(3).startFollow(this.player, true, 0.2, 0.2);
     this.enterArea(areaOf(this.tile.y));
     cam.fadeIn(300, 26, 28, 44);
+    // a new player first hears how to move and talk
+    if (this.save.mission === 'none') this.time.delayedCall(500, () => this.ui && this.ui.say && this.ui.say(t('welcome', this.sys.game.device.input.touch), null));
 
     this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,ENTER,Z');
     this.moving = false;
     this.warnedGrass = false;
-    this.events.on('wake', (sys, result) => { this.playAreaMusic(); this.afterEncounter(result); });
+    this.events.on('wake', (sys, result) => { this.playAreaMusic(); this.afterEncounter(result); this.refreshBosses(); });
     this.events.on('resume', () => { this.refreshFollower(); this.refreshHat(); });
   }
 
@@ -86,13 +105,25 @@ export class WorldScene extends Phaser.Scene {
     this.area = area;
     const cam = this.cameras.main;
     if (area === 'cave') cam.setBounds(0, CAVE_OY * T, CAVE_W * T, CAVE_H * T);
+    else if (area === 'lab') cam.setBounds(0, LAB_OY * T, LAB_W * T, LAB_H * T);
     else cam.setBounds(0, 0, MAP_W * T, MAP_H * T);
     this.dark.setVisible(area === 'cave');
     this.playAreaMusic();
     if (this.ui && this.ui.setArea) this.ui.setArea(area);
   }
 
-  playAreaMusic() { playMusic(this, this.area === 'cave' ? 'cave' : 'town'); }
+  playAreaMusic() { playMusic(this, this.area === 'world' ? 'town' : 'cave'); }
+
+  /** Beaten bosses lose their red "!" and calm down. */
+  refreshBosses() {
+    const beaten = (this.registry.get('save') || this.save).bosses || [];
+    Object.values(this.npcs || {}).forEach(({ n, spr, bang }) => {
+      if (!n.boss) return;
+      const won = beaten.includes(n.boss);
+      bang.setVisible(!won && bossOpen(n.boss, beaten));
+      spr.setTint(won ? 0xc8ffd8 : 0xffffff);
+    });
+  }
 
   /** Go through the cave mouth or climb back out. */
   warp(to) {
@@ -156,6 +187,7 @@ export class WorldScene extends Phaser.Scene {
 
   blocked(x, y) {
     if (x === VOLTA_POS.x && y === VOLTA_POS.y) return true;
+    if (npcAt(x, y)) return true;
     if (this.rocksHere(x, y)) return true;
     return SOLID.has(this.charAt(x, y));
   }
@@ -198,6 +230,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.rocksHere(nx, ny)) return this.game.loop.time - (this.rocksClosedAt || -1e9) > 1500 ? this.rocksPuzzle() : undefined;
     if (this.blocked(nx, ny)) return;
     this.moving = true;
+    this.lastMoveAt = this.ui ? this.ui.time.now : 0;
     const from = { ...this.tile };
     this.tile = { x: nx, y: ny };
     this.moveFollower(from);
@@ -228,6 +261,7 @@ export class WorldScene extends Phaser.Scene {
     const here = this.charAt(this.tile.x, this.tile.y);
     if (here === 'C') return this.warp(CAVE_ARRIVE);
     if (here === 'X') return this.warp(WORLD_ARRIVE);
+    if (here === 'Y') return this.warp(TOWN_ARRIVE);
     if (!ENCOUNTER.has(here)) return;
     if (this.save.mission === 'none') {
       if (!this.warnedGrass) { this.warnedGrass = true; this.ui.say(t('grassBefore'), null); }
@@ -241,11 +275,39 @@ export class WorldScene extends Phaser.Scene {
     const x = this.tile.x + dx, y = this.tile.y + dy;
     const ch = this.charAt(x, y);
     if (x === VOLTA_POS.x && y === VOLTA_POS.y) return this.talkVolta();
+    const npc = npcAt(x, y);
+    if (npc) return this.talkNpc(npc);
     if (ch === 's' || ch === 'S') return this.ui.say(t('signText', SIGNS[`${x},${y}`]), null);
     if (this.rocksHere(x, y)) return this.rocksPuzzle();
     if (ch === 'D' && x === SHOP_DOOR.x && y === SHOP_DOOR.y) return this.ui.say(t('shopDoor'), null, () => openShop(this, ['World', 'UI']));
     if (ch === 'D') return this.ui.say(t('doorClosed'), null);
-    if (ch === 'P') return this.ui.say(t('labClosed'), null);
+    if (ch === 'P') {
+      if (this.save.mission !== 'done') return this.ui.say(t('labClosed'), null);
+      return this.ui.say(t('labEnter'), null, () => this.warp(LAB_ARRIVE));
+    }
+  }
+
+  /** People share a tip; components of the gang (and the Supercapacitor) want a fight. */
+  talkNpc(n) {
+    const spr = this.npcs[n.id] && this.npcs[n.id].spr;
+    if (spr && !n.boss) spr.setFlipX(this.tile.x < n.x);
+    if (!n.boss) return this.ui.say(t('npc')[n.id], null);
+    const beaten = this.save.bosses || [];
+    if (beaten.includes(n.boss)) return this.ui.say(t('bossFriend')[n.boss], null);
+    if (!bossOpen(n.boss, beaten)) return this.ui.say(t('bossLocked'), null);
+    this.startBoss(n.boss);
+  }
+
+  startBoss(id) {
+    this.inEncounter = true;
+    const cam = this.cameras.main;
+    cam.shake(250, 0.006);
+    cam.flash(250, 177, 62, 83);
+    this.time.delayedCall(320, () => {
+      this.scene.sleep('UI');
+      this.scene.sleep();
+      this.scene.launch('Boss', { id });
+    });
   }
 
   talkVolta() {
@@ -257,7 +319,11 @@ export class WorldScene extends Phaser.Scene {
         s.mission = 'catchLumi';
         store(s);
         this.ui.refreshHud();
+        // the first lesson, with drawings, right after the talk
+        openLessons(this, { topic: 'ohm', pause: ['World', 'UI'] });
       });
+    } else if (s.mission === 'done') {
+      this.ui.say(t('voltaLater', s), 'volta-portrait');
     } else if (s.team.length === 0) {
       this.ui.say(t('voltaWaiting'), 'volta-portrait');
     } else {

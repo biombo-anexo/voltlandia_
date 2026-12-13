@@ -130,14 +130,20 @@ export class EncounterScene extends Phaser.Scene {
     this.teaching = true;
     this.step = 0;
     this.tutLines = t('tut', this.enc);
-    // boxes around what each line talks about: whole circuit, battery, LED, resistor, current, resistor picker
+    // boxes around what each line talks about: circuit, battery, LED, resistor, current, Ohm's law,
+    // picker, Lab button, Hint + Theory, picker + Connect (one entry can hold several boxes)
+    const res = [C.resX - 78, C.top - 26, 156, 84];
     this.tutBoxes = [
       [P.x - 4, P.y - 4, P.w + 8, P.h + 8],
       [C.left - 84, C.batY - 52, 116, 84],
       [C.right - 32, C.ledY - 42, 116, 84],
-      [C.resX - 78, C.top - 26, 156, 84],
+      res,
       [P.x + 10, P.y + P.h - 44, 280, 40],
+      [res, [P.x + 10, P.y + P.h - 44, 280, 40]],
       [18, 378, 368, 68],
+      [628, 58, 132, 56],
+      [[586, 378, 162, 68], [960 - 24 - 176, 58, 182, 56]],
+      [18, 378, 566, 68],
     ];
     this.tutBox = this.add.graphics().setDepth(50);
     this.tweens.add({ targets: this.tutBox, alpha: 0.35, duration: 450, yoyo: true, repeat: -1 });
@@ -147,10 +153,11 @@ export class EncounterScene extends Phaser.Scene {
 
   showStep() {
     this.stepAt = this.time.now;
-    const [x, y, w, h] = this.tutBoxes[this.step];
-    this.tutBox.clear().lineStyle(4, 0xf7e26b).strokeRoundedRect(x, y, w, h, 8);
+    const b = this.tutBoxes[this.step];
+    this.tutBox.clear().lineStyle(4, 0xf7e26b);
+    (Array.isArray(b[0]) ? b : [b]).forEach(([x, y, w, h]) => this.tutBox.strokeRoundedRect(x, y, w, h, 8));
     // an example reading while Profe Volta points at the current
-    this.currentText.setText(this.step === 4 ? t('current', '? mA') : '');
+    this.currentText.setText(this.step === 4 || this.step === 5 ? t('current', '? mA') : '');
     this.say(this.tutLines[this.step], true);
     this.refresh();
   }
@@ -177,7 +184,7 @@ export class EncounterScene extends Phaser.Scene {
     this.msgPortrait.setVisible(portrait);
     this.msg.setX(portrait ? 96 : 40).setWordWrapWidth(portrait ? 810 : 870).setFontSize(`${Math.round(22 * 1.3)}px`).setText(s);
     // a long line shrinks until it fits the box
-    for (let px = 26; this.msg.height > 66 && px >= 20; px -= 2) this.msg.setFontSize(`${px}px`);
+    for (let px = 26; this.msg.height > 68 && px >= 16; px -= 2) this.msg.setFontSize(`${px}px`);
     if (portrait) babble(this, 'volta', s);
   }
 

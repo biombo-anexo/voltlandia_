@@ -154,6 +154,124 @@ function profeVolta() {
   return p.outline();
 }
 
+// ---------- people of Voltlandia (16 x 16), all facing down ----------
+
+/** A townsperson: hair or hat on top, a face, a shirt, trousers. o.extra draws a prop. */
+function person(o) {
+  const p = new Px(16, 16);
+  p.rect(4, 4, 8, 4, o.skin || PAL.s);
+  p.set(6, 5, PAL.k); p.set(9, 5, PAL.k);
+  p.rect(7, 7, 2, 1, o.mouth || PAL.n);
+  if (o.hair) { p.rect(4, 1, 8, 3, o.hair); p.rect(3, 2, 1, 4, o.hair); p.rect(12, 2, 1, 4, o.hair); }
+  if (o.cap) { p.rect(5, 1, 6, 3, o.cap); p.rect(3, 3, 10, 1, o.brim || o.cap); }
+  p.rect(4, 8, 8, 4, o.shirt);
+  p.rect(3, 9, 1, 3, o.skin || PAL.s); p.rect(12, 9, 1, 3, o.skin || PAL.s);
+  p.rect(5, 12, 6, 2, o.pants || PAL.b);
+  p.rect(5, 14, 2, 1, o.shoes || PAL.k); p.rect(9, 14, 2, 1, o.shoes || PAL.k);
+  if (o.extra) o.extra(p);
+  return p.outline();
+}
+
+const PEOPLE = {
+  'npc-kid': () => person({ hair: '#c97c35', shirt: PAL.c, pants: PAL.B, extra: (p) => { p.rect(13, 6, 1, 6, PAL.n); p.disc(13.5, 4.5, 1.6, PAL.r); } }),
+  'npc-shop': () => person({ hair: PAL.k, shirt: PAL.r, pants: PAL.G, extra: (p) => { p.rect(5, 9, 6, 4, PAL.w); p.set(7, 10, PAL.Y); p.set(8, 10, PAL.Y); } }),
+  'npc-old': () => person({ hair: PAL.w, shirt: PAL.G, pants: PAL.b, extra: (p) => { p.rect(5, 6, 6, 2, PAL.w); p.rect(13, 8, 1, 7, PAL.n); } }),
+  'npc-ranger': () => person({ cap: PAL.E, brim: PAL.e, shirt: PAL.e, pants: PAL.n, extra: (p) => { p.set(6, 9, PAL.Y); } }),
+  'npc-farmer': () => person({ cap: PAL.y, brim: '#d8a020', shirt: PAL.B, pants: PAL.b, extra: (p) => { p.rect(4, 8, 1, 4, PAL.c); p.rect(11, 8, 1, 4, PAL.c); } }),
+  'npc-fisher': () => person({ cap: PAL.Y, brim: '#d8a020', shirt: PAL.R, pants: PAL.G, extra: (p) => { p.rect(13, 2, 1, 11, PAL.n); p.set(14, 2, PAL.g); p.set(14, 3, PAL.g); } }),
+  'npc-miner': () => person({ cap: PAL.Y, brim: '#d8a020', shirt: '#c97c35', pants: PAL.G, extra: (p) => { p.set(7, 1, PAL.w); p.set(8, 1, PAL.C); } }),
+  'npc-explorer': () => person({ cap: '#a08a74', brim: '#7a6a5a', shirt: '#7a6a5a', pants: PAL.n, extra: (p) => { p.disc(13, 10, 1.6, PAL.Y); } }),
+  'npc-assistant': () => person({ hair: PAL.Y, shirt: PAL.w, pants: PAL.B, extra: (p) => { p.disc(6, 5, 1.2, PAL.C); p.disc(9.5, 5, 1.2, PAL.C); p.set(6, 5, PAL.k); p.set(9, 5, PAL.k); } }),
+};
+
+// ---------- the component gang and the bosses (16 x 16, drawn bigger in a fight) ----------
+
+/** Angry little eyes, so every component reads as a rival. */
+function grumpy(p, y, x0 = 5, x1 = 10) {
+  p.set(x0, y, PAL.w); p.set(x0 + 1, y, PAL.k); p.set(x1, y, PAL.k); p.set(x1 + 1, y, PAL.w);
+  p.set(x0, y - 1, PAL.k); p.set(x1 + 1, y - 1, PAL.k);
+}
+
+function supercap() {
+  const p = new Px(16, 16);
+  p.rect(3, 2, 10, 12, PAL.b); p.rect(3, 2, 10, 2, PAL.g); // can with a silver top
+  p.rect(10, 4, 2, 10, PAL.c); // the stripe that marks the minus leg
+  p.rect(10, 7, 2, 1, PAL.w);
+  p.rect(5, 10, 4, 1, PAL.C); p.rect(5, 11, 1, 1, PAL.C); // a big "F" for farads
+  p.rect(5, 12, 3, 1, PAL.C);
+  grumpy(p, 7, 4, 7);
+  p.rect(5, 14, 1, 2, PAL.g); p.rect(10, 14, 1, 2, PAL.g);
+  return p.outline();
+}
+
+function esp32() {
+  const p = new Px(16, 16);
+  p.rect(1, 2, 14, 13, '#1f2a3a'); // board
+  for (let y = 4; y < 14; y += 2) { p.set(0, y, PAL.Y); p.set(15, y, PAL.Y); } // pins
+  p.rect(3, 6, 10, 7, PAL.g); p.rect(3, 6, 10, 1, PAL.w); // metal shield
+  // the zigzag antenna at the top
+  [[3, 3], [4, 4], [5, 3], [6, 4], [7, 3], [8, 4], [9, 3], [10, 4], [11, 3], [12, 4]].forEach(([x, y]) => p.set(x, y, '#d8a020'));
+  p.set(5, 9, PAL.r); p.set(6, 9, PAL.R); p.set(9, 9, PAL.R); p.set(10, 9, PAL.r); // red eyes
+  p.set(4, 8, PAL.k); p.set(11, 8, PAL.k);
+  p.rect(6, 11, 4, 1, PAL.k);
+  p.set(13, 13, PAL.l); // power LED
+  return p.outline();
+}
+
+function gangDiode() {
+  const p = new Px(16, 16);
+  p.rect(0, 8, 3, 1, PAL.g); p.rect(13, 8, 3, 1, PAL.g);
+  p.rect(3, 5, 10, 7, PAL.k); p.rect(10, 5, 2, 7, PAL.g); // black body, silver band
+  grumpy(p, 8, 4, 7);
+  p.rect(5, 10, 3, 1, PAL.r);
+  p.rect(5, 12, 1, 3, PAL.g); p.rect(10, 12, 1, 3, PAL.g);
+  return p.outline();
+}
+
+function gangCap() {
+  const p = new Px(16, 16);
+  p.rect(4, 2, 8, 10, PAL.B); p.rect(4, 2, 8, 1, PAL.g); p.rect(9, 3, 2, 9, PAL.c);
+  p.set(9, 5, PAL.w); p.set(10, 5, PAL.w);
+  grumpy(p, 6, 5, 7);
+  p.rect(5, 9, 3, 1, PAL.k);
+  p.rect(5, 12, 1, 4, PAL.g); p.rect(10, 12, 1, 3, PAL.g);
+  return p.outline();
+}
+
+function gangTransistor() {
+  const p = new Px(16, 16);
+  p.rect(3, 2, 10, 8, PAL.k); p.rect(3, 2, 2, 8, '#333c57'); // TO-92: flat front, round back
+  p.rect(4, 1, 8, 1, PAL.k);
+  grumpy(p, 5, 5, 9);
+  p.rect(6, 7, 4, 1, PAL.R);
+  p.rect(4, 10, 1, 5, PAL.g); p.rect(7, 10, 1, 5, PAL.g); p.rect(11, 10, 1, 5, PAL.g); // three legs: E B C
+  return p.outline();
+}
+
+function gangPot() {
+  const p = new Px(16, 16);
+  p.rect(2, 4, 12, 9, PAL.B);
+  p.disc(8, 8, 3.5, PAL.w); p.rect(8, 5, 1, 3, PAL.k); // knob
+  grumpy(p, 6, 3, 11);
+  p.rect(4, 13, 1, 3, PAL.g); p.rect(8, 13, 1, 3, PAL.g); p.rect(11, 13, 1, 3, PAL.g);
+  return p.outline();
+}
+
+/** The hat shop's banner: a red cloth on two poles with a top hat on it. */
+function hatBanner() {
+  const p = new Px(40, 18);
+  p.rect(0, 0, 2, 18, PAL.n); p.rect(38, 0, 2, 18, PAL.n); // poles
+  p.rect(2, 1, 36, 13, PAL.r); p.rect(2, 1, 36, 1, PAL.Y); p.rect(2, 13, 36, 1, PAL.Y);
+  // the cloth hangs in points at the bottom
+  for (let x = 2; x < 38; x += 4) { p.rect(x, 14, 3, 1, PAL.r); p.set(x + 1, 15, PAL.r); }
+  // a top hat with a yellow band
+  p.rect(14, 3, 12, 7, PAL.k); p.rect(14, 7, 12, 1, PAL.Y); p.rect(11, 10, 18, 2, PAL.k);
+  p.set(17, 4, PAL.G); p.set(17, 5, PAL.G);
+  // little stars either side: hats cost stars
+  [[6, 6], [33, 6]].forEach(([x, y]) => { p.set(x, y - 1, PAL.Y); p.rect(x - 1, y, 3, 1, PAL.Y); p.set(x, y + 1, PAL.Y); });
+  return p.outline();
+}
+
 // ---------- Chispas (32 x 32) ----------
 
 export function lumi(color = 'red', glow = 0) {
@@ -563,6 +681,42 @@ const TILES = {
     p.disc(8, 10, 5.5, '#f7e26b'); p.rect(3, 10, 11, 6, '#f7e26b'); p.disc(8, 10, 3.5, PAL.w); p.rect(5, 10, 7, 6, PAL.w);
     for (let y = 9; y < 16; y += 2) p.rect(6, y, 5, 1, PAL.n);
   },
+  labFloor(p) {
+    // pale lab tiles in a checker, with a thin grout line
+    p.rect(0, 0, 16, 16, '#c8d4de');
+    p.rect(0, 0, 8, 8, '#dfe8f2'); p.rect(8, 8, 8, 8, '#dfe8f2');
+    p.rect(0, 15, 16, 1, PAL.g); p.rect(15, 0, 1, 16, PAL.g);
+  },
+  labWallIn(p) {
+    p.rect(0, 0, 16, 16, PAL.b);
+    p.rect(0, 12, 16, 4, '#1f2a3a');
+    p.rect(2, 3, 12, 6, '#333c57'); p.rect(3, 4, 4, 1, PAL.l); p.rect(3, 6, 7, 1, PAL.c); // a wall screen
+  },
+  bench(p) {
+    TILES.labFloor(p);
+    p.rect(0, 4, 16, 9, '#a08a74'); p.rect(0, 4, 16, 2, '#c4ab8e');
+    p.rect(2, 6, 12, 5, PAL.w); // breadboard
+    for (let x = 3; x < 14; x += 2) { p.set(x, 7, PAL.g); p.set(x, 9, PAL.g); }
+    p.set(5, 8, PAL.r); p.set(9, 8, PAL.l); p.set(12, 8, PAL.Y);
+    p.rect(1, 13, 2, 3, PAL.n); p.rect(13, 13, 2, 3, PAL.n);
+  },
+  scope(p) {
+    TILES.bench(p);
+    p.rect(3, 1, 10, 9, PAL.G); p.rect(4, 2, 7, 6, '#0f2a1c');
+    for (let x = 4; x < 11; x++) p.set(x, 5 + Math.round(Math.sin(x * 1.3) * 1.5), PAL.l);
+    p.set(12, 3, PAL.r); p.set(12, 5, PAL.Y);
+  },
+  rack(p) {
+    p.rect(0, 0, 16, 16, PAL.b);
+    p.rect(1, 1, 14, 14, '#7a4841'); p.rect(1, 5, 14, 1, PAL.n); p.rect(1, 10, 14, 1, PAL.n);
+    [[2, 2, PAL.r], [5, 2, PAL.Y], [9, 3, PAL.c], [3, 7, PAL.l], [7, 6, PAL.w], [11, 7, PAL.R], [4, 12, PAL.c], [9, 11, PAL.Y]]
+      .forEach(([x, y, c]) => p.rect(x, y, 3, 3, c));
+  },
+  labExit(p) {
+    TILES.labWallIn(p);
+    p.rect(3, 4, 10, 12, '#f7e26b'); p.rect(5, 6, 6, 10, PAL.w);
+    for (let y = 7; y < 16; y += 2) p.rect(6, y, 4, 1, '#f7e26b');
+  },
   caveSign(p) {
     TILES.caveFloor(p);
     p.rect(7, 9, 2, 6, PAL.n);
@@ -580,8 +734,9 @@ export const TILE_KEYS = {
   q: 'reeds', u: 'lily', k: 'dock',
   x: 'drygrass', c: 'cliff', M: 'mountain', z: 'tesla', C: 'caveDoor',
   n: 'caveFloor', W: 'caveWall', K: 'crystal', I: 'stalagmite', g: 'glowmoss', X: 'caveExit', S: 'caveSign',
+  j: 'labFloor', J: 'labWallIn', B: 'bench', Q: 'scope', R: 'rack', Y: 'labExit',
 };
-export const SOLID = new Set(['~', 'T', '^', 'h', 'D', 'A', 'L', 'f', 's', 'P', 'r', 'p', 'O', 'l', 'H', 'u', 'c', 'M', 'z', 'W', 'K', 'I', 'S']);
+export const SOLID = new Set(['~', 'T', '^', 'h', 'D', 'A', 'L', 'f', 's', 'P', 'r', 'p', 'O', 'l', 'H', 'u', 'c', 'M', 'z', 'W', 'K', 'I', 'S', 'J', 'B', 'Q', 'R']);
 /** Tiles where wild Chispas hide: tall grass, wheat, reeds, dry grass and glowing moss. */
 export const ENCOUNTER = new Set([',', 'w', 'q', 'x', 'g']);
 
@@ -605,6 +760,14 @@ export function buildTextures(scene) {
   for (const id of ['beanie', 'santa', 'hardhat', 'antenna', 'crown']) for (const dir of ['down', 'up', 'side']) add(scene, `hat-${id}-${dir}`, hat(id, dir));
   add(scene, 'rockpile', rockPile());
   add(scene, 'shopstar', shopStar());
+  add(scene, 'hatbanner', hatBanner());
+  for (const [key, draw] of Object.entries(PEOPLE)) add(scene, key, draw());
+  add(scene, 'boss-supercap', supercap());
+  add(scene, 'boss-esp32', esp32());
+  add(scene, 'gang-diode', gangDiode());
+  add(scene, 'gang-cap', gangCap());
+  add(scene, 'gang-transistor', gangTransistor());
+  add(scene, 'gang-pot', gangPot());
   add(scene, 'volta-portrait', voltaPortrait());
   add(scene, 'ohmito', ohmito());
   // every species in every colour, so any Chispa can be drawn anywhere

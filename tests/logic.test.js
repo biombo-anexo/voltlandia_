@@ -61,7 +61,8 @@ test('tutorial runs only before the first Lumi and only once', () => {
 });
 
 import { SPECIES, SPECIES_IDS, ZONE_SPAWNS, vfTotal, texOf, speciesCounts, LUMI_COLORS as COLORS6, RESISTORS as RS } from '../src/logic.js';
-import { ZONE_IDS as ZONES } from '../src/data/map.js';
+import { ZONE_IDS } from '../src/data/map.js';
+const ZONES = ZONE_IDS.filter((z) => z !== 'lab');
 
 test('there are six kinds of Spark and each one lives somewhere', () => {
   assert.equal(SPECIES_IDS.length, 6);

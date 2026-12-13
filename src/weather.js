@@ -29,6 +29,7 @@ const SHADE = {
   lake: [0x8fb8e0, 0.12],
   hills: [0xc98a4a, 0.12],
   cave: [0x000000, 0],
+  lab: [0x73eff7, 0.06],
 };
 
 export class Weather {
@@ -102,6 +103,14 @@ export class Weather {
         this.lightning = s.time.delayedCall(3500 + Math.random() * 4500, strike);
       };
       this.lightning = s.time.delayedCall(2000, strike);
+    } else if (zone === 'lab') {
+      // stray sparks float over the benches
+      this.emit('wx-dot', {
+        x: { min: 0, max: W }, y: { min: 0, max: H }, lifespan: 2200, frequency: 420,
+        speedY: { min: -20, max: -6 }, tint: [0x73eff7, 0xf7e26b],
+        alpha: { start: 0.7, end: 0 }, scale: { min: 0.3, max: 0.5 },
+        blendMode: Phaser.BlendModes.ADD,
+      });
     } else if (zone === 'cave') {
       this.emit('wx-drop', {
         x: { min: 0, max: W }, y: -12, lifespan: 1400, frequency: 380,

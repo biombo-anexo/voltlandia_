@@ -12,6 +12,8 @@ export function fresh() {
     stats: { connects: 0, hints: 0, stars: 0, burnt: 0 },
     // stars spent in the shop, hats bought and the one worn, the rocks at the cave, Sparks met
     spent: 0, owned: [], hat: null, rocksGone: false, seenSpecies: [],
+    // boss fights won: the Supercapacitor, the ESP32 and its gang
+    bosses: [],
   };
 }
 
@@ -29,6 +31,7 @@ export function upgrade(s) {
   }
   if (!Array.isArray(out.zones)) out.zones = [];
   if (!Array.isArray(out.owned)) out.owned = [];
+  if (!Array.isArray(out.bosses)) out.bosses = [];
   if (out.hat && !out.owned.includes(out.hat)) out.hat = null;
   // Sparks already caught count as met
   if (!Array.isArray(s.seenSpecies)) out.seenSpecies = [...new Set((out.team || []).map((m) => m.species || 'lumi'))];

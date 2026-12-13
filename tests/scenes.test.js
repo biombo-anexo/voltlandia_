@@ -13,6 +13,7 @@ const flags = [
   ['src/scenes/ShopScene.js', 'closing', 'init('],
   ['src/scenes/LogScene.js', 'closing', 'init('],
   ['src/scenes/NameScene.js', 'done', 'create() {'],
+  ['src/scenes/BossScene.js', 'exiting', 'init(data) {'],
 ];
 
 for (const [file, flag, start] of flags) {

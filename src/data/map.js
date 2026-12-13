@@ -37,10 +37,11 @@ const OX = TOWN.x, OY = TOWN.y;
 
 export const VOLTA_POS = { x: OX + 17, y: OY + 5 };
 export const START_POS = { x: OX + 16, y: OY + 7 };
-export const ZONE_IDS = ['town', 'forest', 'meadow', 'lake', 'hills', 'cave'];
+export const ZONE_IDS = ['town', 'forest', 'meadow', 'lake', 'hills', 'cave', 'lab'];
 
 /** Which zone a tile belongs to. */
 export function zoneAt(x, y) {
+  if (y >= LAB_OY) return 'lab';
   if (y >= CAVE_OY) return 'cave';
   if (y < OY) return 'forest';
   if (y >= OY + TOWN_H) return 'hills';
@@ -277,15 +278,37 @@ function buildCave() {
   return g.map((row) => row.join(''));
 }
 
+// ---- Volta's lab: a hidden room behind the lab door in Pueblo Ohm, taken over by a gang of components ----
+export const LAB_W = 26;
+export const LAB_H = 16;
+/** The lab sits below the cave in the same tile space. */
+export const LAB_OY = CAVE_OY + CAVE_H + 6;
+
+function buildLab() {
+  const g = Array.from({ length: LAB_H }, (_, y) => Array.from({ length: LAB_W }, (_, x) => (x === 0 || y === 0 || x === LAB_W - 1 || y === LAB_H - 1 ? 'J' : 'j')));
+  const put = (x, y, s) => [...s].forEach((c, i) => { g[y][x + i] = c; });
+  // shelves of parts along the back wall, with oscilloscopes on them
+  put(1, 1, 'RRQRR'); put(LAB_W - 6, 1, 'RRQRR');
+  // workbenches with breadboards
+  put(3, 4, 'BBB'); put(LAB_W - 6, 4, 'BBB');
+  put(2, 9, 'BQB'); put(LAB_W - 5, 9, 'BQB');
+  put(10, 12, 'B'); put(15, 12, 'B');
+  // the door back to Pueblo Ohm
+  g[LAB_H - 1][13] = 'Y';
+  return g.map((row) => row.join(''));
+}
+
 export const MAP = build();
 export const CAVE = buildCave();
+export const LAB = buildLab();
 
 /** The tile at (x, y), in the world or in the cave below it. Off the map is solid. */
 export function charAt(x, y) {
+  if (y >= LAB_OY) return (LAB[y - LAB_OY] || '')[x] || 'J';
   if (y >= CAVE_OY) return (CAVE[y - CAVE_OY] || '')[x] || 'W';
   return (MAP[y] || '')[x] || 'T';
 }
-export const areaOf = (y) => (y >= CAVE_OY ? 'cave' : 'world');
+export const areaOf = (y) => (y >= LAB_OY ? 'lab' : y >= CAVE_OY ? 'cave' : 'world');
 
 function findIn(grid, ch, oy = 0) {
   for (let y = 0; y < grid.length; y++) { const x = grid[y].indexOf(ch); if (x >= 0) return { x, y: y + oy }; }
@@ -297,6 +320,57 @@ export const CAVE_EXIT = findIn(CAVE, 'X', CAVE_OY);
 /** Where the player lands after going in or coming out. */
 export const CAVE_ARRIVE = { x: CAVE_EXIT.x, y: CAVE_EXIT.y + 1 };
 export const WORLD_ARRIVE = { x: CAVE_DOOR.x, y: CAVE_DOOR.y - 1 };
+/** The lab door in Pueblo Ohm, where you land inside the lab, and where you land back in town. */
+export const LAB_DOOR = { x: OX + 16, y: OY + 4 };
+export const LAB_EXIT = findIn(LAB, 'Y', LAB_OY);
+export const LAB_ARRIVE = { x: LAB_EXIT.x, y: LAB_EXIT.y - 1 };
+export const TOWN_ARRIVE = { x: LAB_DOOR.x, y: LAB_DOOR.y + 1 };
+
+// ---- people and components standing around the world ----
+const OPEN = new Set(['.', 'F', 'd', '*', 'y', 'v', 'n', 'j', 'k', '=', 'b']);
+/** The free tile nearest to (x, y), searching outward, that is not on a path or in tall grass. */
+function spotNear(x, y, taken) {
+  for (let r = 0; r < 8; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+    const c = charAt(x + dx, y + dy);
+    if (c === '=' || !OPEN.has(c) || taken.has(`${x + dx},${y + dy}`)) continue;
+    return { x: x + dx, y: y + dy };
+  }
+  return { x, y };
+}
+
+/**
+ * Everyone you can talk to besides Profe Volta. tex: their sprite. boss: the fight they start.
+ * Positions are looked up near a wish, so they never stand inside a tree.
+ */
+export const NPCS = (() => {
+  const wish = [
+    { id: 'pila', tex: 'npc-kid', x: OX + 10, y: OY + 8 },
+    { id: 'tendera', tex: 'npc-shop', x: OX + 28, y: OY + 17 },
+    { id: 'faraday', tex: 'npc-old', x: OX + 24, y: OY + 9 },
+    { id: 'guarda', tex: 'npc-ranger', x: OX + 17, y: OY - 3 },
+    { id: 'granjera', tex: 'npc-farmer', x: 17, y: OY + 11 },
+    { id: 'pescador', tex: 'npc-fisher', x: 57, y: OY + 18 },
+    { id: 'minera', tex: 'npc-miner', x: 54, y: OY + TOWN_H + 11 },
+    { id: 'explorador', tex: 'npc-explorer', x: 24, y: CAVE_OY + 6 },
+    { id: 'amper', tex: 'npc-assistant', x: 11, y: LAB_OY + 13 },
+    // bosses: the Supercapacitor waits at the tip of the left dock, the ESP32 at the back of the lab
+    { id: 'supercap', tex: 'boss-supercap', x: 60, y: OY + 14, boss: 'supercap', exact: true },
+    { id: 'esp32', tex: 'boss-esp32', x: 13, y: LAB_OY + 2, boss: 'esp32', exact: true },
+    { id: 'diode', tex: 'gang-diode', x: 5, y: LAB_OY + 7, boss: 'diode', exact: true },
+    { id: 'cap', tex: 'gang-cap', x: 20, y: LAB_OY + 7, boss: 'cap', exact: true },
+    { id: 'transistor', tex: 'gang-transistor', x: 8, y: LAB_OY + 10, boss: 'transistor', exact: true },
+    { id: 'pot', tex: 'gang-pot', x: 17, y: LAB_OY + 10, boss: 'pot', exact: true },
+  ];
+  const taken = new Set();
+  return wish.map((n) => {
+    const at = n.exact ? { x: n.x, y: n.y } : spotNear(n.x, n.y, taken);
+    taken.add(`${at.x},${at.y}`);
+    return { ...n, ...at };
+  });
+})();
+/** The person or component standing on a tile, if any. */
+export function npcAt(x, y) { return NPCS.find((n) => n.x === x && n.y === y) || null; }
 
 /** The zone each sign belongs to, by its tile. */
 export const SIGNS = (() => {

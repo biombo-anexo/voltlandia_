@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAP, MAP_W, MAP_H, START_POS, VOLTA_POS, TOWN, ZONE_IDS, zoneAt, SIGNS, migratePos, reveal, isSeen, CHUNKS_X, CHUNKS_Y,
-  CAVE, CAVE_W, CAVE_H, CAVE_OY, CAVE_DOOR, CAVE_EXIT, CAVE_ARRIVE, WORLD_ARRIVE, charAt, areaOf } from '../src/data/map.js';
+  CAVE, CAVE_W, CAVE_H, CAVE_OY, CAVE_DOOR, CAVE_EXIT, CAVE_ARRIVE, WORLD_ARRIVE, charAt, areaOf,
+  LAB, LAB_W, LAB_H, LAB_OY, LAB_DOOR, LAB_ARRIVE, TOWN_ARRIVE, NPCS, npcAt } from '../src/data/map.js';
 import { SOLID, TILE_KEYS, ENCOUNTER } from '../src/sprites.js';
 
-const walkable = (x, y) => x >= 0 && y >= 0 && x < MAP_W && !SOLID.has(charAt(x, y)) && (y < MAP_H || y >= CAVE_OY);
+const walkable = (x, y) => x >= 0 && y >= 0 && x < MAP_W && !SOLID.has(charAt(x, y)) && !npcAt(x, y)
+  && (y < MAP_H || (y >= CAVE_OY && y < CAVE_OY + CAVE_H) || y >= LAB_OY);
 
 /** Every tile the player can walk to from the start, going in and out of the cave. */
 function reachable() {
@@ -15,6 +17,8 @@ function reachable() {
     const next = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
     if (charAt(x, y) === 'C') next.push([CAVE_ARRIVE.x, CAVE_ARRIVE.y]);
     if (charAt(x, y) === 'X') next.push([WORLD_ARRIVE.x, WORLD_ARRIVE.y]);
+    if (charAt(x, y) === 'Y') next.push([TOWN_ARRIVE.x, TOWN_ARRIVE.y]);
+    if (x === TOWN_ARRIVE.x && y === TOWN_ARRIVE.y) next.push([LAB_ARRIVE.x, LAB_ARRIVE.y]); // facing the lab door
     for (const [nx, ny] of next) {
       const k = `${nx},${ny}`;
       if (!seen.has(k) && walkable(nx, ny)) { seen.add(k); q.push([nx, ny]); }
@@ -44,7 +48,8 @@ test('the player starts on a free tile and Profe Volta stands on one', () => {
 
 test('every zone has tall grass you can walk to and a sign you can read', () => {
   const reach = reachable();
-  for (const zone of ZONE_IDS) {
+  // the lab has no wild Chispas and no sign: a gang of components lives there instead
+  for (const zone of ZONE_IDS.filter((z) => z !== 'lab')) {
     let grass = 0;
     for (const k of reach) {
       const [x, y] = k.split(',').map(Number);
@@ -88,7 +93,7 @@ import { upgrade, fresh } from '../src/save.js';
 test('every zone gives Lumis that can be caught, with its own batteries', () => {
   let s = 7;
   const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (const zone of ZONE_IDS) {
+  for (const zone of ZONE_IDS.filter((z) => ZONE_SPAWNS[z])) {
     for (let i = 0; i < 40; i++) {
       const e = makeEncounter(rand, zone);
       assert.ok(ZONE_SPAWNS[zone].volts.includes(e.volts), `${zone} ${e.volts} V`);
@@ -165,4 +170,27 @@ test('the cave map is revealed on its own grid', () => {
   const seen = reveal('', 3, 3, 2, 2, 'cave');
   assert.ok(isSeen(seen, 3, 3, 'cave'));
   assert.ok(!isSeen(seen, 30, 20, 'cave'));
+});
+
+test('the hidden lab is closed, known tiles, and you get in through the lab door', () => {
+  assert.equal(LAB.length, LAB_H);
+  for (const row of LAB) { assert.equal(row.length, LAB_W); for (const c of row) assert.ok(TILE_KEYS[c], `unknown tile ${c}`); }
+  assert.equal(charAt(LAB_DOOR.x, LAB_DOOR.y), 'P');
+  assert.equal(areaOf(LAB_ARRIVE.y), 'lab');
+  assert.equal(zoneAt(LAB_ARRIVE.x, LAB_ARRIVE.y), 'lab');
+  assert.ok(walkable(LAB_ARRIVE.x, LAB_ARRIVE.y));
+  assert.ok(walkable(TOWN_ARRIVE.x, TOWN_ARRIVE.y));
+});
+
+test('everyone stands on a free tile and can be talked to', () => {
+  const reach = reachable();
+  const ids = new Set();
+  for (const n of NPCS) {
+    assert.ok(!ids.has(n.id), `${n.id} twice`); ids.add(n.id);
+    assert.ok(!SOLID.has(charAt(n.x, n.y)), `${n.id} stands on ${charAt(n.x, n.y)}`);
+    assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => reach.has(`${n.x + dx},${n.y + dy}`)), `${n.id} can't be reached`);
+    assert.ok(!(n.x === VOLTA_POS.x && n.y === VOLTA_POS.y));
+  }
+  assert.ok(NPCS.filter((n) => !n.boss).length >= 8);
+  assert.ok(NPCS.some((n) => n.boss === 'supercap') && NPCS.some((n) => n.boss === 'esp32'));
 });
