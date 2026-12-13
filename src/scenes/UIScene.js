@@ -51,37 +51,37 @@ export class UIScene extends Phaser.Scene {
     // minimap in the top-right corner; the buttons sit under it
     this.minimap = makeMinimap(this, 768, 10);
     const pillY = this.minimap.bottom + 6;
-    // small buttons that still take a finger: the touch area reaches past the drawn label
-    const bigHit = (o) => {
-      const padY = Math.max(0, (52 - o.height) / 2);
-      return o.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-4, -padY, o.width + 8, o.height + padY * 2), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
-    };
     this.zoneToast = txt(this, 480, 96, '', 30, '#f7e26b', { fontFamily: '"Pixelify Sans", monospace', stroke: '#1a1c2c', strokeThickness: 6 })
       .setOrigin(0.5).setAlpha(0).setDepth(20);
 
-    // sound switch (also the M key)
-    this.soundBtn = txt(this, 948, pillY, '', 16, '#f4f4f4', { backgroundColor: '#1a1c2cbb', padding: { x: 6, y: 2 } })
-      .setOrigin(1, 0);
-    bigHit(this.soundBtn);
-    const showSound = () => { this.soundBtn.setText(isMuted() ? '♪ off' : '♪ on'); if (this.layoutPills) this.layoutPills(); };
-    this.soundBtn.on('pointerdown', () => { setMuted(this.game, !isMuted()); showSound(); });
+    // the corner buttons: four small icons in a row under the minimap, flush with the right edge
+    const touch = this.sys.game.device.input.touch;
+    const tip = txt(this, 0, pillY + 4, '', 14, '#f4f4f4', { backgroundColor: '#1a1c2cdd', padding: { x: 5, y: 2 } })
+      .setOrigin(1, 0).setVisible(false).setDepth(30);
+    const S = 28, GAP = 4;
+    const iconBtn = (i, key, label, onPress) => {
+      const x = 948 - S / 2 - i * (S + GAP), y = pillY + S / 2;
+      const bg = this.add.rectangle(0, 0, S, S, 0x1a1c2c, 0.75).setStrokeStyle(2, 0x5d275d);
+      const img = this.add.image(0, 0, key).setScale(2);
+      const c = this.add.container(x, y, [bg, img]).setSize(S, S);
+      // the touch area is bigger than the drawn square, so a finger still hits it
+      const hit = touch ? 44 : S;
+      c.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-hit / 2 + S / 2, -hit / 2 + S / 2, hit, hit), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+      c.on('pointerdown', onPress);
+      if (!touch) c.on('pointerover', () => { tip.setText(typeof label === 'function' ? label() : label).setPosition(948 - 4 * (S + GAP) - 2, pillY + 6).setVisible(true); });
+      if (!touch) c.on('pointerout', () => tip.setVisible(false));
+      c.img = img;
+      return c;
+    };
+    this.soundBtn = iconBtn(0, 'ico-sound', () => (isMuted() ? '♪ off (M)' : '♪ on (M)'), () => { setMuted(this.game, !isMuted()); showSound(); });
+    const showSound = () => this.soundBtn.img.setTexture(isMuted() ? 'ico-mute' : 'ico-sound');
     bindMute(this, showSound);
     showSound();
-
-    // Profe Volta's lessons and the bag (also the L and I keys)
-    const touch = this.sys.game.device.input.touch;
-    const pill = (label, onPress) => bigHit(txt(this, 0, pillY, label, 16, '#f7e26b', { backgroundColor: '#5d275dbb', padding: { x: 6, y: 2 } })
-      .setOrigin(1, 0)).on('pointerdown', onPress);
-    this.lessonsBtn = pill(t('lessonsBtn') + (touch ? '' : ' (L)'), () => this.openLessons());
-    this.bagBtn = pill(t('bagBtn') + (touch ? '' : ' (I)'), () => this.openBag());
-    this.logBtn = pill(t('logBtn') + (touch ? '' : ' (B)'), () => this.openLog());
-    this.layoutPills = () => {
-      this.lessonsBtn.setX(this.soundBtn.x - this.soundBtn.width - 6);
-      this.bagBtn.setX(this.lessonsBtn.x - this.lessonsBtn.width - 6);
-      this.logBtn.setX(this.bagBtn.x - this.bagBtn.width - 6);
-      [this.soundBtn, this.lessonsBtn, this.bagBtn, this.logBtn].forEach((o) => o && o.input && bigHit(o));
-    };
-    this.layoutPills();
+    // Profe Volta's lessons, the bag and the log (also the L, I and B keys)
+    this.lessonsBtn = iconBtn(1, 'ico-lessons', t('lessonsBtn') + ' (L)', () => this.openLessons());
+    this.bagBtn = iconBtn(2, 'ico-bag', t('bagBtn') + ' (I)', () => this.openBag());
+    this.logBtn = iconBtn(3, 'ico-log', t('logBtn') + ' (B)', () => this.openLog());
+    this.cornerTip = tip;
     this.refreshHud();
     this.input.keyboard.on('keydown-L', () => this.openLessons());
     this.input.keyboard.on('keydown-I', () => this.openBag());
@@ -109,7 +109,7 @@ export class UIScene extends Phaser.Scene {
     if (this.minimap && world && world.tile && world.save) this.minimap.update(world);
     if (world && world.zone) this.weather.set(world.zone);
     // the corner buttons fade while the player walks, so they cover less of the world
-    const a = world && this.time.now - (world.lastMoveAt || -1e9) < 700 ? 0.35 : 1;
+    const a = world && this.time.now - (world.lastMoveAt || -1e9) < 700 ? 0.45 : 1;
     [this.soundBtn, this.lessonsBtn, this.bagBtn, this.logBtn].forEach((o) => o && o.alpha !== a && o.setAlpha(a));
   }
 

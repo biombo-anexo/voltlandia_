@@ -258,6 +258,72 @@ function gangPot() {
 }
 
 /** The hat shop's banner: a red cloth on two poles with a top hat on it. */
+
+// ---------- small icons for the corner buttons (11 x 11) ----------
+function icon(rows) { const p = new Px(11, 11); p.rows(0, 0, rows); return p; }
+const ICONS = {
+  'ico-log': () => icon([ // the Bitácora: an open book
+    '...........',
+    '.kkkk.kkkk.',
+    'kwwwwkwwwwk',
+    'kwGGwkwGGwk',
+    'kwwwwkwwwwk',
+    'kwGGwkwGGwk',
+    'kwwwwkwwwwk',
+    'kwGGwkwGGwk',
+    'kwwwwkwwwwk',
+    '.kkkkkkkkk.',
+    '...........']),
+  'ico-bag': () => icon([ // the Mochila: a backpack
+    '....kkk....',
+    '...k...k...',
+    '..kkkkkkk..',
+    '.krRRRRRrk.',
+    '.kRRRRRRRk.',
+    '.kRkkkkkRk.',
+    '.kRkYYYkRk.',
+    '.kRkkkkkRk.',
+    '.kRRRRRRRk.',
+    '.krrrrrrrk.',
+    '..kkkkkkk..']),
+  'ico-lessons': () => icon([ // the Clases: a little chalkboard with Ohm's law
+    'kkkkkkkkkkk',
+    'kEEEEEEEEEk',
+    'kEwEEwwwEEk',
+    'kEwEEEEEEEk',
+    'kEwwwEwwwEk',
+    'kEEEEEEEEEk',
+    'kEEwwwEEEEk',
+    'kEEEEEEEEEk',
+    'kkkkkkkkkkk',
+    '..n.....n..',
+    '.nn.....nn.']),
+  'ico-sound': () => icon([
+    '.....kk....',
+    '.....kYk...',
+    '.....kYYk..',
+    '.....kYkYk.',
+    '.....kYk.k.',
+    '.....kYk...',
+    '..kkkkYk...',
+    '.kYYYYYk...',
+    '.kYYYYYk...',
+    '..kYYYk....',
+    '...kkk.....']),
+  'ico-mute': () => icon([
+    'r....kk...r',
+    '.r...kGk.r.',
+    '..r..kGGr..',
+    '...r.kGr...',
+    '....rkr..k.',
+    '.....r.....',
+    '..kkrkrk...',
+    '.kGrGGGr...',
+    '.krGGGGkr..',
+    '.rkGGGk...r',
+    'r..kkk.....']),
+};
+
 function hatBanner() {
   const p = new Px(40, 18);
   p.rect(0, 0, 2, 18, PAL.n); p.rect(38, 0, 2, 18, PAL.n); // poles
@@ -761,6 +827,7 @@ export function buildTextures(scene) {
   add(scene, 'rockpile', rockPile());
   add(scene, 'shopstar', shopStar());
   add(scene, 'hatbanner', hatBanner());
+  for (const [key, draw] of Object.entries(ICONS)) add(scene, key, draw());
   for (const [key, draw] of Object.entries(PEOPLE)) add(scene, key, draw());
   add(scene, 'boss-supercap', supercap());
   add(scene, 'boss-esp32', esp32());
