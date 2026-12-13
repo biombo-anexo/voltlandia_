@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { t } from '../i18n.js';
 import { txt, button, TITLE } from '../ui.js';
 import { store } from '../save.js';
-import { judge, hintNumbers, needsTutorial, RESISTORS, MAX_TRIES, LUMI_COLORS, texOf, vfTotal } from '../logic.js';
+import { judge, hintNumbers, battleGuide, needsTutorial, RESISTORS, MAX_TRIES, LUMI_COLORS, texOf, vfTotal } from '../logic.js';
 import { colorBands, formatOhms } from '../solver.js';
 import { babble, bindMute, jingle, playMusic } from '../audio.js';
 import { openLessons } from './LessonScene.js';
@@ -43,6 +43,8 @@ export class EncounterScene extends Phaser.Scene {
     this.sayCount = 0;
     this.step = 0;
     this.tutBox = null;
+    this.misses = 0;
+    this.arrowMark = null;
   }
 
   create() {
@@ -161,7 +163,9 @@ export class EncounterScene extends Phaser.Scene {
   say(s, portrait = false) {
     this.sayCount++;
     this.msgPortrait.setVisible(portrait);
-    this.msg.setX(portrait ? 96 : 40).setWordWrapWidth(portrait ? 810 : 870).setText(s);
+    this.msg.setX(portrait ? 96 : 40).setWordWrapWidth(portrait ? 810 : 870).setFontSize(`${Math.round(22 * 1.3)}px`).setText(s);
+    // a long line shrinks until it fits the box
+    for (let px = 26; this.msg.height > 66 && px >= 20; px -= 2) this.msg.setFontSize(`${px}px`);
     if (portrait) babble(this, 'volta', s);
   }
 
@@ -280,8 +284,23 @@ export class EncounterScene extends Phaser.Scene {
     this.lumi.setTexture(texOf(this.enc));
   }
 
+  /** Blink a frame around the ◀ or ▶ button that Profe Volta points at. */
+  pointArrow(dir) {
+    this.clearArrow();
+    const x = dir === 'up' ? 324 : 24;
+    const g = this.add.graphics().setDepth(40);
+    g.lineStyle(4, 0xf7e26b).strokeRoundedRect(x - 6, 378, 68, 68, 8);
+    this.arrowMark = g;
+    this.tweens.add({ targets: g, alpha: 0.25, duration: 380, yoyo: true, repeat: -1 });
+  }
+
+  clearArrow() {
+    if (this.arrowMark) { this.tweens.killTweensOf(this.arrowMark); this.arrowMark.destroy(); this.arrowMark = null; }
+  }
+
   change(d) {
     if (this.busy || this.finished || this.teaching) return;
+    this.clearArrow();
     this.rIndex = Phaser.Math.Clamp(this.rIndex + d, 0, RESISTORS.length - 1);
     this.resetLight();
     this.drawLed(false);
@@ -318,9 +337,20 @@ export class EncounterScene extends Phaser.Scene {
       this.tweens.add({ targets: this.lumi, angle: 6, duration: 80, yoyo: true, repeat: 3, onComplete: () => this.lumi.clearTint().setAngle(0) });
     }
     this.say(t('out')[r.outcome]);
-    if (free) {
-      const mine = this.sayCount;
-      this.time.delayedCall(2200, () => { if (this.sayCount === mine && !this.finished) this.say(t('tutAfter'), true); });
+    // Profe Volta reads the miss and says which way to go, a little more on each miss
+    this.misses++;
+    const guide = battleGuide(this.enc, this.ohms, this.misses, this.tries);
+    const mine = this.sayCount;
+    if (guide && this.tries > 0) {
+      this.time.delayedCall(1300, () => {
+        if (this.sayCount !== mine || this.finished) return;
+        this.say(t('guide', guide), true);
+        this.pointArrow(guide.dir);
+        if (free) {
+          const again = this.sayCount;
+          this.time.delayedCall(4200, () => { if (this.sayCount === again && !this.finished) this.say(t('tutAfter'), true); });
+        }
+      });
     }
     store(this.save);
     this.time.delayedCall(700, () => {
@@ -340,6 +370,7 @@ export class EncounterScene extends Phaser.Scene {
   }
 
   capture() {
+    this.clearArrow();
     const perfect = this.hintLevel === 0;
     this.save.team.push({ species: this.enc.species || 'lumi', color: this.enc.color, at: Date.now() });
     if (perfect) this.save.stats.stars++;
@@ -390,6 +421,7 @@ export class EncounterScene extends Phaser.Scene {
   }
 
   finish() {
+    this.clearArrow();
     this.finished = true;
     this.save.tutorialDone = true;
     store(this.save);

@@ -113,6 +113,22 @@ const S = {
       'Cambia la resistencia con ◀ ▶. Más ohmios, menos corriente. ¡Conecta! Este primer intento no gasta rayos.',
     ],
     tutAfter: 'Ese intento fue gratis. Desde ahora cada conexión gasta un rayo. Si te atascas, pulsa Pista.',
+    // Profe Volta after a missed connection in a battle (see battleGuide in logic.js)
+    guide: (g) => {
+      const n = (x) => String(x).replace('.', ',');
+      const head = g.lastTry ? '¡Último rayo! ' : '';
+      const what = {
+        burnt: `${n(g.ma)} mA la quemó. Más resistencia: ▶.`,
+        hot: `${n(g.ma)} mA es demasiado. Más resistencia: ▶.`,
+        dim: `${n(g.ma)} mA es poco. Menos resistencia: ◀.`,
+        off: 'Casi no pasa corriente. Menos resistencia: ◀.',
+      }[g.outcome];
+      const near = g.far ? ' Estás lejos.' : ' ¡Estás cerca!';
+      const more = g.level >= 3
+        ? ` Calcula: ${n(g.spare)} V ÷ 0,015 A ≈ ${g.ideal} Ω.`
+        : g.level === 2 ? ` A la resistencia le tocan ${g.volts} − ${n(g.vf)} = ${n(g.spare)} V.` : '';
+      return head + what + near + more;
+    },
   },
   en: {
     subtitle: 'Catch Sparks. Learn electronics.',
@@ -224,6 +240,20 @@ const S = {
       "Change the resistor with ◀ ▶. More ohms, less current. Connect! This first try doesn't cost a bolt.",
     ],
     tutAfter: 'That try was free. From now on every connection costs a bolt. If you get stuck, press Hint.',
+    guide: (g) => {
+      const head = g.lastTry ? 'Last bolt! ' : '';
+      const what = {
+        burnt: `${g.ma} mA burnt it. More resistance: ▶.`,
+        hot: `${g.ma} mA is too much. More resistance: ▶.`,
+        dim: `${g.ma} mA is too little. Less resistance: ◀.`,
+        off: 'Hardly any current. Less resistance: ◀.',
+      }[g.outcome];
+      const near = g.far ? " You're far." : " You're close!";
+      const more = g.level >= 3
+        ? ` Work it out: ${g.spare} V ÷ 0.015 A ≈ ${g.ideal} Ω.`
+        : g.level === 2 ? ` The resistor gets ${g.volts} − ${g.vf} = ${g.spare} V.` : '';
+      return head + what + near + more;
+    },
   },
 };
 

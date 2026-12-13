@@ -103,3 +103,41 @@ test('textures and counts know the species', () => {
   assert.deepEqual(speciesCounts([{ color: 'red' }, { species: 'gemelux', color: 'blue' }]),
     { lumi: 1, sparkfly: 0, bloomled: 0, gemelux: 1, zaplet: 0, crystalux: 0 });
 });
+
+import { battleGuide } from '../src/logic.js';
+
+test('Profe Volta points the right way after each miss', () => {
+  const enc = { species: 'lumi', color: 'red', volts: 9, vf: 2, leds: 1 };
+  const low = battleGuide(enc, 100, 1, 3);
+  assert.equal(low.dir, 'up');
+  assert.equal(low.outcome, 'burnt');
+  const high = battleGuide(enc, 1000, 1, 3);
+  assert.equal(high.dir, 'down');
+  assert.equal(high.outcome, 'dim');
+  const off = battleGuide(enc, 10000, 1, 3);
+  assert.equal(off.dir, 'down');
+  assert.equal(off.far, true);
+});
+
+test('Volta says more on each miss, and the formula on the last bolt', () => {
+  const enc = { species: 'lumi', color: 'red', volts: 9, vf: 2, leds: 1 };
+  assert.equal(battleGuide(enc, 100, 1, 3).level, 1);
+  assert.equal(battleGuide(enc, 100, 2, 2).level, 2);
+  assert.equal(battleGuide(enc, 100, 3, 1).level, 3);
+  assert.equal(battleGuide(enc, 100, 1, 1).level, 3); // last bolt: formula even on the first miss
+  const g = battleGuide(enc, 100, 3, 1);
+  assert.equal(g.spare, 7);
+  assert.equal(g.ideal, 467);
+  assert.equal(g.lastTry, true);
+});
+
+test('Volta tells near from far', () => {
+  const enc = { species: 'lumi', color: 'red', volts: 9, vf: 2, leds: 1 };
+  assert.equal(battleGuide(enc, 270, 1, 3).far, false); // hot, one step below 330
+  assert.equal(battleGuide(enc, 33, 1, 3).far, true);
+});
+
+test('A capture needs no guide', () => {
+  const enc = { species: 'lumi', color: 'red', volts: 9, vf: 2, leds: 1 };
+  assert.equal(battleGuide(enc, 470, 1, 3), null);
+});

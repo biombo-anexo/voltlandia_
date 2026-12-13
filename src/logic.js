@@ -34,7 +34,7 @@ export const vfTotal = (enc) => +(enc.vf * (enc.leds || 1)).toFixed(2);
 /** Every resistor the player can pick: E12 values from 10 Ω to 10 kΩ. */
 export const RESISTORS = (() => {
   const out = [];
-  for (const mult of [1, 10, 100, 1000]) for (const v of E12) out.push(v * mult);
+  for (const mult of [1, 10, 100]) for (const v of E12) out.push(v * mult);
   out.push(10000);
   return out;
 })();
@@ -125,4 +125,22 @@ export function speciesCounts(team = []) {
   const out = Object.fromEntries(SPECIES_IDS.map((k) => [k, 0]));
   team.forEach((m) => { const k = m.species in out ? m.species : 'lumi'; out[k]++; });
   return out;
+}
+
+/**
+ * What Profe Volta says after a missed connection in a battle.
+ * miss: how many misses so far in this battle (1 = first). triesLeft: bolts left after this miss.
+ * level 1: which way to turn the resistor and whether it is near; 2: also the voltage left for the resistor;
+ * 3 (third miss, or the last bolt): the formula with this Spark's numbers. Null on a capture.
+ */
+export function battleGuide(enc, ohms, miss, triesLeft) {
+  const r = judge(enc, ohms);
+  if (r.outcome === 'capture') return null;
+  const h = hintNumbers(enc);
+  const dir = r.outcome === 'burnt' || r.outcome === 'hot' ? 'up' : 'down';
+  const ratio = ohms / h.best;
+  const far = ratio > 2.5 || ratio < 0.4;
+  const lastTry = triesLeft === 1;
+  const level = lastTry ? 3 : Math.min(3, Math.max(1, miss));
+  return { outcome: r.outcome, dir, far, level, lastTry, ma: +(r.amps * 1000).toFixed(1), spare: h.spare, ideal: h.ideal, vf: h.vf, volts: h.volts };
 }

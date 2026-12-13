@@ -112,7 +112,11 @@ function startSong(ctx, key) {
   const def = SONGS[key];
   const out = ctx.createGain();
   out.gain.value = def.volume;
-  out.connect(master);
+  if (def.lowpass) { // rounds off the square edges for the softer songs
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = def.lowpass; lp.Q.value = 0.5;
+    out.connect(lp).connect(master);
+  } else out.connect(master);
   const voices = Object.values(def.voices).map((v) => ({ v, events: parseVoice(v.notes) }));
   const steps = voices[0].events.steps;
   const stepDur = 60 / def.bpm / 2; // eighth notes
