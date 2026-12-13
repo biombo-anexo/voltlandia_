@@ -1,0 +1,23 @@
+{
+  "exportedAtMs": 1797140769514,
+  "projectId": "08890cbf-a199-48a5-ab3f-d0a1ec544f77",
+  "projectName": "Volta S Lab Companion Circuit",
+  "files": [
+    "README.md",
+    "App.jsx",
+    "App.css",
+    "PROMPT_WIZARD.md",
+    "index.html",
+    "solver.js",
+    "coach.js",
+    "missions.js",
+    "calculator.js",
+    "package.json",
+    "volta.test.mjs",
+    "TESTING.md",
+    "chat-logs/chat.json",
+    "cipher-project.json",
+    "cipher-session.json"
+  ],
+  "source": "cipher-cloud-download"
+}

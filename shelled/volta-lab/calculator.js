@@ -1,0 +1,3 @@
+export function parseValue(value, unit = '') { const n = Number.parseFloat(String(value).replace(',', '.')); if (!(n > 0)) return null; const s = String(value).toLowerCase(); return n * (s.includes('ma') || unit === 'mA' ? .001 : s.includes('kohm') || unit === 'kΩ' ? 1000 : 1); }
+export function ohmsLaw({ volts, amps, ohms }) { const values = [volts, amps, ohms].filter(v => v > 0); if (values.length !== 2) throw new Error('Enter exactly two positive values.'); return { volts: volts || amps * ohms, amps: amps || volts / ohms, ohms: ohms || volts / amps }; }
+export function ledResistor(volts, vf, leds = 1, targetmA = 15) { const ideal = (volts - vf * leds) / (targetmA / 1000); return { ideal, enoughVoltage: ideal > 0 }; }
