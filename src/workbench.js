@@ -85,7 +85,12 @@ export function sketch(program) {
 // ---------- the oscilloscope ----------
 export const SCOPE_RESISTORS = [1000, 2200, 4700, 10000, 22000, 47000, 100000];
 export const SCOPE_CAPS = [1, 10, 47, 100, 220, 470, 1000]; // microfarads
-export const SCOPE_WINDOW = 5; // seconds shown on screen
+export const SCOPE_WINDOW = 5; // default seconds shown on screen
+const SCOPE_WINDOWS = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20];
+export const SCOPE_MAX_WINDOW = SCOPE_WINDOWS[SCOPE_WINDOWS.length - 1];
+
+/** The time window the scope shows: the smallest round span that fits 5τ (almost full), capped. */
+export const scopeWindow = (tau) => SCOPE_WINDOWS.find((w) => w >= 5 * tau) ?? SCOPE_MAX_WINDOW;
 
 /** Time constant in seconds: τ = R × C. */
 export const tauOf = (ohms, microfarads) => ohms * microfarads * 1e-6;

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  benchCircuit, adcRead, dutyFromAdc, pinLevel, sketch, tauOf, rcVolts, rcCurve, pwmWave, pwmAverage,
+  benchCircuit, scopeWindow, SCOPE_MAX_WINDOW, adcRead, dutyFromAdc, pinLevel, sketch, tauOf, rcVolts, rcCurve, pwmWave, pwmAverage,
   challengeMet, claimChallenges, nextChallenge, workshopOf, CHALLENGES, PROGRAMS, BENCH_RESISTORS, BENCH_COLORS, SOURCE_IDS,
   SCOPE_RESISTORS, SCOPE_CAPS, TOOLS,
 } from '../src/workbench.js';
@@ -114,4 +114,15 @@ test('claiming a challenge pays its star once and moves to the next one', () => 
 
 test('each workshop tool sits on its own lab tile', () => {
   assert.deepEqual(Object.values(TOOLS).sort(), ['bench', 'rack', 'scope']);
+});
+
+test('the scope zooms its time window to fit about 5τ', () => {
+  assert.equal(scopeWindow(tauOf(1000, 1)), 0.005);
+  assert.equal(scopeWindow(tauOf(1000, 100)), 0.5);
+  assert.equal(scopeWindow(tauOf(10000, 100)), 5);
+  assert.equal(scopeWindow(tauOf(100000, 1000)), SCOPE_MAX_WINDOW);
+  for (const r of [1000, 4700, 22000]) for (const c of [1, 47, 220]) {
+    const tau = tauOf(r, c);
+    assert.ok(scopeWindow(tau) >= Math.min(5 * tau, SCOPE_MAX_WINDOW));
+  }
 });

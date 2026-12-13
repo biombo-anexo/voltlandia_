@@ -6,7 +6,7 @@ import { jingle, babble } from '../audio.js';
 import { LUMI_COLORS } from '../logic.js';
 import {
   TOOL_IDS, SOURCES, SOURCE_IDS, BENCH_RESISTORS, BENCH_COLORS, PROGRAMS, benchCircuit, pinLevel, sketch, adcRead, dutyFromAdc,
-  SCOPE_RESISTORS, SCOPE_CAPS, SCOPE_WINDOW, tauOf, rcCurve, pwmWave, pwmAverage, CHALLENGES, claimChallenges, nextChallenge, workshopOf,
+  SCOPE_RESISTORS, SCOPE_CAPS, scopeWindow, SCOPE_MAX_WINDOW, tauOf, rcCurve, pwmWave, pwmAverage, CHALLENGES, claimChallenges, nextChallenge, workshopOf,
 } from '../workbench.js';
 
 /** Open Volta's workshop on one tool (rack, bench or scope) over the scenes in `pause`. */
@@ -72,7 +72,9 @@ export class WorkbenchScene extends Phaser.Scene {
     k.on('keydown-DOWN', () => this.moveRow(1));
     k.on('keydown-LEFT', () => this.nudge(-1));
     k.on('keydown-RIGHT', () => this.nudge(1));
-    k.on('keydown-ENTER', () => this.primary());
+    // the Enter that closed Volta's line can reach this scene too: ignore it for a moment
+    const openedAt = this.time.now;
+    k.on('keydown-ENTER', (e) => { if (!e.repeat && this.time.now - openedAt > 300) this.primary(); });
     k.on('keydown-SPACE', () => this.setPressed(true));
     k.on('keyup-SPACE', () => this.setPressed(false));
     k.on('keydown-ONE', () => this.switchTab('rack'));
@@ -140,12 +142,12 @@ export class WorkbenchScene extends Phaser.Scene {
   /** A row with a label and ◀ value ▶. */
   stepper(x, y, label, onStep, w = 440, lw = 130) {
     const bg = this.add2(this.add.rectangle(x, y - 4, w, 40, 0x333c57).setOrigin(0).setStrokeStyle(2, 0x566c86));
-    this.add2(txt(this, x + 10, y + 3, label, 16, '#f4f4f4'));
+    const lab = this.add2(txt(this, x + 10, y + 3, label, 16, '#f4f4f4'));
     const lx = x + lw, rx = x + w - 46;
     const l = this.add2(button(this, lx, y - 1, 36, 32, '◀', () => onStep(-1), 0x566c86)); l.label.setFontSize(16);
     const val = this.add2(txt(this, (lx + 36 + rx) / 2, y + 2, '', 18, '#f7e26b').setOrigin(0.5, 0));
     const r = this.add2(button(this, rx, y - 1, 36, 32, '▶', () => onStep(1), 0x566c86)); r.label.setFontSize(16);
-    return { bg, val, onStep, setVisible: (v) => [bg, l, val, r].forEach((o) => o.setVisible(v)) };
+    return { bg, val, onStep, setVisible: (v) => [bg, lab, l, val, r].forEach((o) => o.setVisible(v)) };
   }
 
   moveRow(d) {
@@ -386,7 +388,8 @@ export class WorkbenchScene extends Phaser.Scene {
     this.add2(this.add.rectangle(30, 104, 560, 328, 0x0f111c).setOrigin(0).setStrokeStyle(3, 0x94b0c2));
     this.grid = this.add2(this.add.graphics());
     this.trace = this.add2(this.add.graphics());
-    this.axisT = this.add2(txt(this, 572, 410, t('wbAxis').t, 13, '#94b0c2').setOrigin(1, 0));
+    this.axisT = this.add2(txt(this, 572, 416, t('wbAxis').t, 13, '#94b0c2').setOrigin(1, 0));
+    this.ticks = [0, 0.5, 1].map((f) => this.add2(txt(this, 50 + 520 * f, 402, '', 12, '#94b0c2').setOrigin(f === 0 ? 0 : f === 1 ? 1 : 0.5, 0)));
     this.axisV = this.add2(txt(this, 40, 108, '', 13, '#94b0c2'));
     const X = 610, s = this.scope;
     this.rows = [
@@ -421,7 +424,7 @@ export class WorkbenchScene extends Phaser.Scene {
     this.paintRows();
     if (rc) {
       const tau = tauOf(v.ohms, v.uf);
-      this.readout.setText(`${t('wbTau', v.ohms, v.uf, tau)}\n${tau * 5 > SCOPE_WINDOW * 3 ? t('wbTauSlow') : t('wbTauNote', tau, v.volts)}`);
+      this.readout.setText(`${t('wbTau', v.ohms, v.uf, tau)}\n${tau * 5 > SCOPE_MAX_WINDOW ? t('wbTauSlow', SCOPE_MAX_WINDOW) : t('wbTauNote', tau, v.volts)}`);
     } else {
       this.readout.setText(`${t('wbPwm', v.duty, pwmAverage(v.volts, v.duty))}\n${t('wbPwmNote')}`);
     }
@@ -444,20 +447,26 @@ export class WorkbenchScene extends Phaser.Scene {
     const py = (vv) => Y0 - (vv / vmax) * (Y0 - Y1);
     const tr = this.trace.clear();
     if (v.mode === 'rc') {
-      this.axisT.setText(t('wbAxis').t);
       const tau = tauOf(v.ohms, v.uf);
+      const win = scopeWindow(tau);
+      // label the time axis in ms when the window is under a second
+      const ms = win < 1, k = ms ? 1000 : 1;
+      const num = (x) => String(+(x * k).toPrecision(3)).replace('.', t('decimal'));
+      this.axisT.setText(t('wbAxis').t.replace('(s)', ms ? '(ms)' : '(s)'));
+      this.ticks.forEach((tk, i) => tk.setText(num(win * [0, 0.5, 1][i])));
       // the 63 % line and the τ mark
       g.lineStyle(1, 0xf7e26b, 0.7).lineBetween(X0, py(v.volts * 0.632), X1, py(v.volts * 0.632));
-      if (tau <= SCOPE_WINDOW) g.lineBetween(px(tau, SCOPE_WINDOW), Y0, px(tau, SCOPE_WINDOW), Y1);
+      if (tau <= win) g.lineBetween(px(tau, win), Y0, px(tau, win), Y1);
       g.lineStyle(1, 0xb13e53, 0.6).lineBetween(X0, py(v.volts), X1, py(v.volts));
       if (upTo <= 0) return;
-      const pts = rcCurve(v.volts, v.ohms, v.uf, 120);
+      const pts = rcCurve(v.volts, v.ohms, v.uf, 120, win);
       tr.lineStyle(3, 0x38b764);
       tr.beginPath();
-      pts.filter((p) => p.t <= SCOPE_WINDOW * upTo).forEach((p, i) => (i ? tr.lineTo(px(p.t, SCOPE_WINDOW), py(p.v)) : tr.moveTo(px(p.t, SCOPE_WINDOW), py(p.v))));
+      pts.filter((p) => p.t <= win * upTo).forEach((p, i) => (i ? tr.lineTo(px(p.t, win), py(p.v)) : tr.moveTo(px(p.t, win), py(p.v))));
       tr.strokePath();
     } else {
       this.axisT.setText('t');
+      this.ticks.forEach((tk) => tk.setText(''));
       g.lineStyle(1, 0xf7e26b, 0.7).lineBetween(X0, py(pwmAverage(v.volts, v.duty)), X1, py(pwmAverage(v.volts, v.duty)));
       if (upTo <= 0) return;
       const pts = pwmWave(v.volts, v.duty, 4);
