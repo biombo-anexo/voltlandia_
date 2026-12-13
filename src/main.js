@@ -30,7 +30,10 @@ const start = () => { window.__voltlandia = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 },
   scene: [BootScene, TitleScene, NameScene, WorldScene, UIScene, EncounterScene, LessonScene, BagScene, BlastScene, ShopScene, LogScene, BossScene, CalcScene, WorkbenchScene],
-}); };
+});
+  // the HTML splash covers the long first load; take it away once the game draws
+  window.__voltlandia.events.once('ready', () => { const sp = document.getElementById('splash'); if (sp) sp.remove(); });
+};
 
 // Arrows and A button go on the dark band under the game when the phone is upright.
 installTouchpad(() => setTimeout(() => window.__voltlandia && window.__voltlandia.scale.refresh(), 0));
