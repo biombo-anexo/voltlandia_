@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { t, getLang } from '../i18n.js';
 import { txt, button, TITLE } from '../ui.js';
+import { openCalc } from './CalcScene.js';
 import { store } from '../save.js';
 import { RESISTORS } from '../logic.js';
 import { colorBands, formatOhms } from '../solver.js';
@@ -70,6 +71,9 @@ export class BossScene extends Phaser.Scene {
       const tag = txt(this, title.x + title.width + 14, 24, t('bossBoss'), 22, '#b13e53', { fontFamily: TITLE, stroke: '#f4f4f4', strokeThickness: 4 });
       this.tweens.add({ targets: tag, scale: 1.12, duration: 400, yoyo: true, repeat: -1 });
     }
+    // a plain calculator for the player's own sums (C key)
+    this.calcBtn = button(this, W - 24 - 150, 58, 150, 42, t('calc') + (this.sys.game.device.input.touch ? '' : ' (C)'), () => openCalc(this, ['Boss']), 0x8a6a4a);
+    this.calcBtn.label.setFontSize(20);
     this.triesText = txt(this, W - 24, 22, '', 24, '#f7e26b', { stroke: '#1a1c2c', strokeThickness: 5 }).setOrigin(1, 0);
 
     // circuit panel
@@ -106,6 +110,7 @@ export class BossScene extends Phaser.Scene {
     k.on('keydown-ENTER', go);
     k.on('keydown-SPACE', go);
     k.on('keydown-H', () => this.hint());
+    k.on('keydown-C', () => openCalc(this, ['Boss']));
     k.on('keydown-ESC', () => this.flee());
     this.input.on('pointerdown', (pointer, over) => {
       if (this.intro) { if (this.time.now - this.stepAt > 250) this.nextIntro(); return; }

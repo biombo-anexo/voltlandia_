@@ -7,6 +7,7 @@ import { VOICES, voiceForPortrait } from '../voices.js';
 import { openLessons } from './LessonScene.js';
 import { openBag } from './BagScene.js';
 import { openLog } from './LogScene.js';
+import { openCalc } from './CalcScene.js';
 import { wallet } from '../extras.js';
 import { makeMinimap } from '../minimap.js';
 import { Weather } from '../weather.js';
@@ -68,7 +69,7 @@ export class UIScene extends Phaser.Scene {
       const hit = touch ? 44 : S;
       c.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-hit / 2 + S / 2, -hit / 2 + S / 2, hit, hit), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
       c.on('pointerdown', onPress);
-      if (!touch) c.on('pointerover', () => { tip.setText(typeof label === 'function' ? label() : label).setPosition(948 - 4 * (S + GAP) - 2, pillY + 6).setVisible(true); });
+      if (!touch) c.on('pointerover', () => { tip.setText(typeof label === 'function' ? label() : label).setPosition(948 - 5 * (S + GAP) - 2, pillY + 6).setVisible(true); });
       if (!touch) c.on('pointerout', () => tip.setVisible(false));
       c.img = img;
       return c;
@@ -81,11 +82,13 @@ export class UIScene extends Phaser.Scene {
     this.lessonsBtn = iconBtn(1, 'ico-lessons', t('lessonsBtn') + ' (L)', () => this.openLessons());
     this.bagBtn = iconBtn(2, 'ico-bag', t('bagBtn') + ' (I)', () => this.openBag());
     this.logBtn = iconBtn(3, 'ico-log', t('logBtn') + ' (B)', () => this.openLog());
+    this.calcBtn = iconBtn(4, 'ico-calc', t('calcBtn') + ' (C)', () => this.openCalc());
     this.cornerTip = tip;
     this.refreshHud();
     this.input.keyboard.on('keydown-L', () => this.openLessons());
     this.input.keyboard.on('keydown-I', () => this.openBag());
     this.input.keyboard.on('keydown-B', () => this.openLog());
+    this.input.keyboard.on('keydown-C', () => this.openCalc());
 
     if (touchpad.active) touchpad.setOnA(() => { if (!this.scene.isActive()) return; if (this.dialogOpen) this.advance(); else this.touch.a = true; });
     else if (this.sys.game.device.input.touch) this.makeTouchControls();
@@ -101,7 +104,7 @@ export class UIScene extends Phaser.Scene {
     this.hud.forEach((o) => o.setVisible(save.mission !== 'none'));
     if (this.minimap) this.minimap.setVisible(save.mission !== 'none');
     // the lessons and bag open once Profe Volta has introduced himself
-    if (this.lessonsBtn) [this.lessonsBtn, this.bagBtn, this.logBtn].forEach((b) => b.setVisible(save.mission !== 'none'));
+    if (this.lessonsBtn) [this.lessonsBtn, this.bagBtn, this.logBtn, this.calcBtn].forEach((b) => b.setVisible(save.mission !== 'none'));
   }
 
   update() {
@@ -110,7 +113,7 @@ export class UIScene extends Phaser.Scene {
     if (world && world.zone) this.weather.set(world.zone);
     // the corner buttons fade while the player walks, so they cover less of the world
     const a = world && this.time.now - (world.lastMoveAt || -1e9) < 700 ? 0.45 : 1;
-    [this.soundBtn, this.lessonsBtn, this.bagBtn, this.logBtn].forEach((o) => o && o.alpha !== a && o.setAlpha(a));
+    [this.soundBtn, this.lessonsBtn, this.bagBtn, this.logBtn, this.calcBtn].forEach((o) => o && o.alpha !== a && o.setAlpha(a));
   }
 
   /** A banner with the zone's name when the player walks into it. */
@@ -134,6 +137,11 @@ export class UIScene extends Phaser.Scene {
   openLessons() {
     if (!this.canOpenMenu()) return;
     openLessons(this, { pause: ['World', 'UI'] });
+  }
+
+  openCalc() {
+    if (!this.canOpenMenu()) return;
+    openCalc(this, ['World', 'UI']);
   }
 
   openLog() {

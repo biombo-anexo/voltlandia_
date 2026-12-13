@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { t } from '../i18n.js';
 import { txt, button, TITLE } from '../ui.js';
+import { openCalc } from './CalcScene.js';
 import { store } from '../save.js';
 import { judge, hintNumbers, battleGuide, needsTutorial, RESISTORS, MAX_TRIES, LUMI_COLORS, texOf, vfTotal } from '../logic.js';
 import { colorBands, formatOhms } from '../solver.js';
@@ -73,11 +74,14 @@ export class EncounterScene extends Phaser.Scene {
     if (title.width > 660) title.setFontSize(26);
     this.triesText = txt(this, W - 24, 22, '', 24, '#f7e26b', { stroke: '#1a1c2c', strokeThickness: 5 }).setOrigin(1, 0);
     // Profe Volta's full explanation, with this Lumi's numbers
-    this.theoryBtn = button(this, W - 24 - 170, 64, 170, 44, t('theory') + (this.sys.game.device.input.touch ? '' : ' (T)'), () => this.theory(), 0x3b5dc9);
-    this.theoryBtn.label.setFontSize(20);
+    this.theoryBtn = button(this, W - 24 - 140, 64, 140, 44, t('theory') + (this.sys.game.device.input.touch ? '' : ' (T)'), () => this.theory(), 0x3b5dc9);
+    this.theoryBtn.label.setFontSize(18);
     // Volta's Lab: the resistor calculator built with Shelled
-    this.labBtn = button(this, W - 24 - 170 - 12 - 120, 64, 120, 44, t('lab') + (this.sys.game.device.input.touch ? '' : ' (L)'), () => this.openLab(), 0x257179);
-    this.labBtn.label.setFontSize(20);
+    this.labBtn = button(this, W - 24 - 140 - 8 - 96, 64, 96, 44, t('lab') + (this.sys.game.device.input.touch ? '' : ' (L)'), () => this.openLab(), 0x257179);
+    this.labBtn.label.setFontSize(18);
+    // a plain calculator for the player's own sums (C key)
+    this.calcBtn = button(this, W - 24 - 140 - 8 - 96 - 8 - 104, 64, 104, 44, t('calc') + (this.sys.game.device.input.touch ? '' : ' (C)'), () => this.openCalc(), 0x8a6a4a);
+    this.calcBtn.label.setFontSize(18);
 
     this.drawCircuit();
 
@@ -111,6 +115,7 @@ export class EncounterScene extends Phaser.Scene {
     k.on('keydown-T', () => this.theory());
     k.on('keydown-ESC', () => (this.labOpen ? this.closeLab() : this.flee()));
     k.on('keydown-L', () => (this.labOpen ? this.closeLab() : this.openLab()));
+    k.on('keydown-C', () => this.openCalc());
     this.input.on('pointerdown', (pointer, over) => {
       if (this.labOpen) return; // the lab's own buttons handle presses
       if (over && over.length && !this.teaching) return; // a button handles its own press
@@ -141,8 +146,8 @@ export class EncounterScene extends Phaser.Scene {
       [P.x + 10, P.y + P.h - 44, 280, 40],
       [res, [P.x + 10, P.y + P.h - 44, 280, 40]],
       [18, 378, 368, 68],
-      [628, 58, 132, 56],
-      [[586, 378, 162, 68], [960 - 24 - 176, 58, 182, 56]],
+      [686, 58, 108, 56],
+      [[586, 378, 162, 68], [960 - 24 - 146, 58, 152, 56]],
       [18, 378, 566, 68],
     ];
     this.tutBox = this.add.graphics().setDepth(50);
@@ -443,6 +448,11 @@ export class EncounterScene extends Phaser.Scene {
   }
 
   /** Open Volta's Lab: Shelled's calculator worked out for this Spark. Using it costs the perfect-capture star, like a hint. */
+  openCalc() {
+    if (this.labOpen) return;
+    openCalc(this, ['Encounter']);
+  }
+
   openLab() {
     if (this.busy || this.finished || this.teaching || this.labOpen) return;
     const r = labReading(this.enc);

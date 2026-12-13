@@ -262,6 +262,18 @@ function gangPot() {
 // ---------- small icons for the corner buttons (11 x 11) ----------
 function icon(rows) { const p = new Px(11, 11); p.rows(0, 0, rows); return p; }
 const ICONS = {
+  'ico-calc': () => icon([ // the calculator: a screen and keys
+    '.kkkkkkkkk.',
+    'kwwwwwwwwwk',
+    'kwGGGGGGGwk',
+    'kwwwwwwwwwk',
+    'kwGwGwGwRwk',
+    'kwwwwwwwwwk',
+    'kwGwGwGwRwk',
+    'kwwwwwwwwwk',
+    'kwGwGwGwRwk',
+    'kwwwwwwwwwk',
+    '.kkkkkkkkk.']),
   'ico-log': () => icon([ // the Bitácora: an open book
     '...........',
     '.kkkk.kkkk.',
