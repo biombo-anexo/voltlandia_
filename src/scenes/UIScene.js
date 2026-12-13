@@ -6,6 +6,8 @@ import { blip, bindMute, isMuted, setMuted, jingle } from '../audio.js';
 import { VOICES, voiceForPortrait } from '../voices.js';
 import { openLessons } from './LessonScene.js';
 import { openBag } from './BagScene.js';
+import { openLog } from './LogScene.js';
+import { wallet } from '../extras.js';
 import { makeMinimap } from '../minimap.js';
 import { Weather } from '../weather.js';
 import { padDirection, PAD } from '../dpad.js';
@@ -64,14 +66,17 @@ export class UIScene extends Phaser.Scene {
       .setOrigin(1, 0).setInteractive({ useHandCursor: true }).on('pointerdown', onPress);
     this.lessonsBtn = pill(t('lessonsBtn') + (touch ? '' : ' (L)'), () => this.openLessons());
     this.bagBtn = pill(t('bagBtn') + (touch ? '' : ' (I)'), () => this.openBag());
+    this.logBtn = pill(t('logBtn') + (touch ? '' : ' (B)'), () => this.openLog());
     this.layoutPills = () => {
       this.lessonsBtn.setX(this.soundBtn.x - this.soundBtn.width - 8);
       this.bagBtn.setX(this.lessonsBtn.x - this.lessonsBtn.width - 8);
+      this.logBtn.setX(this.bagBtn.x - this.bagBtn.width - 8);
     };
     this.layoutPills();
     this.refreshHud();
     this.input.keyboard.on('keydown-L', () => this.openLessons());
     this.input.keyboard.on('keydown-I', () => this.openBag());
+    this.input.keyboard.on('keydown-B', () => this.openLog());
 
     if (touchpad.active) touchpad.setOnA(() => { if (!this.scene.isActive()) return; if (this.dialogOpen) this.advance(); else this.touch.a = true; });
     else if (this.sys.game.device.input.touch) this.makeTouchControls();
@@ -81,13 +86,13 @@ export class UIScene extends Phaser.Scene {
   refreshHud() {
     const save = this.registry.get('save');
     this.missionText.setText(save.mission === 'done' ? t('hudMissionDone') : t('hudMission'));
-    this.teamText.setText(`${save.name ? save.name + '  ·  ' : ''}${t('hudTeam', save.team.length, speciesCounts(save.team))}  ·  ★ ${save.stats.stars}`);
+    this.teamText.setText(`${save.name ? save.name + '  ·  ' : ''}${t('hudTeam', save.team.length, speciesCounts(save.team))}  ·  ★ ${wallet(save)}`);
     // the box grows with the text, so the name, the team and the stars always fit
     this.hud[0].setSize(Math.max(380, Math.max(this.missionText.width, this.teamText.width) + 26), 64);
     this.hud.forEach((o) => o.setVisible(save.mission !== 'none'));
     if (this.minimap) this.minimap.setVisible(save.mission !== 'none');
     // the lessons and bag open once Profe Volta has introduced himself
-    if (this.lessonsBtn) [this.lessonsBtn, this.bagBtn].forEach((b) => b.setVisible(save.mission !== 'none'));
+    if (this.lessonsBtn) [this.lessonsBtn, this.bagBtn, this.logBtn].forEach((b) => b.setVisible(save.mission !== 'none'));
   }
 
   update() {
@@ -117,6 +122,11 @@ export class UIScene extends Phaser.Scene {
   openLessons() {
     if (!this.canOpenMenu()) return;
     openLessons(this, { pause: ['World', 'UI'] });
+  }
+
+  openLog() {
+    if (!this.canOpenMenu()) return;
+    openLog(this, ['World', 'UI']);
   }
 
   openBag() {

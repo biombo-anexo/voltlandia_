@@ -5,6 +5,8 @@ import { store } from '../save.js';
 import { followerOf, speciesCounts, SPECIES_IDS, texOf } from '../logic.js';
 import { babble } from '../audio.js';
 import { openLessons } from './LessonScene.js';
+import { openLog } from './LogScene.js';
+import { wallet } from '../extras.js';
 
 const PER_PAGE = 10;
 
@@ -31,10 +33,11 @@ export class BagScene extends Phaser.Scene {
     this.add.rectangle(14, 14, 932, 512, 0x5d275d).setOrigin(0).setStrokeStyle(4, 0xf4f4f4);
     txt(this, 34, 26, t('bagTitle', this.save.name), 30, '#f7e26b', { fontFamily: TITLE });
     button(this, 786, 26, 140, 44, t('close'), () => this.close(), 0xb13e53).label.setFontSize(20);
+    button(this, 620, 26, 150, 44, t('logBtn'), () => openLog(this, ['Bag']), 0x3b5dc9).label.setFontSize(20);
 
     const s = this.save.stats;
     const counts = speciesCounts(this.save.team);
-    txt(this, 34, 74, t('bagStats', s.stars, s.connects, s.burnt), 20, '#f4f4f4');
+    txt(this, 34, 74, t('bagStats', wallet(this.save), s.connects, s.burnt), 20, '#f4f4f4');
     // the kinds of Spark caught so far; the ones still missing stay a mystery
     const found = SPECIES_IDS.filter((k) => counts[k]).length;
     const line = SPECIES_IDS.map((k) => (counts[k] ? `${t('speciesNames')[k]} ${counts[k]}` : '???')).join('  ·  ');

@@ -10,6 +10,9 @@ import { EncounterScene } from './scenes/EncounterScene.js';
 import { NameScene } from './scenes/NameScene.js';
 import { LessonScene } from './scenes/LessonScene.js';
 import { BagScene } from './scenes/BagScene.js';
+import { BlastScene } from './scenes/BlastScene.js';
+import { ShopScene } from './scenes/ShopScene.js';
+import { LogScene } from './scenes/LogScene.js';
 import { installTouchpad } from './touchpad.js';
 
 window.Phaser = Phaser;
@@ -23,7 +26,7 @@ const start = () => { window.__voltlandia = new Phaser.Game({
   pixelArt: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 },
-  scene: [BootScene, TitleScene, NameScene, WorldScene, UIScene, EncounterScene, LessonScene, BagScene],
+  scene: [BootScene, TitleScene, NameScene, WorldScene, UIScene, EncounterScene, LessonScene, BagScene, BlastScene, ShopScene, LogScene],
 }); };
 
 // Arrows and A button go on the dark band under the game when the phone is upright.

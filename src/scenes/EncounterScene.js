@@ -6,6 +6,7 @@ import { judge, hintNumbers, battleGuide, needsTutorial, RESISTORS, MAX_TRIES, L
 import { colorBands, formatOhms } from '../solver.js';
 import { babble, bindMute, jingle, playMusic } from '../audio.js';
 import { openLessons } from './LessonScene.js';
+import { markSeen, firstOfKind } from '../extras.js';
 
 const BAND_HEX = {
   black: 0x1a1c2c, brown: 0x8a4b2a, red: 0xd03030, orange: 0xf08a24, yellow: 0xf7e26b, green: 0x38b764,
@@ -51,6 +52,8 @@ export class EncounterScene extends Phaser.Scene {
     const W = 960;
     const save = this.registry.get('save');
     this.save = save;
+    // the Spark log notes every kind the player meets
+    if (markSeen(save, this.enc.species || 'lumi')) store(save);
     this.drawScenery(this.enc.zone || 'town');
 
     this.lumi = this.add.image(760, 205, texOf(this.enc)).setScale(5);
@@ -372,6 +375,8 @@ export class EncounterScene extends Phaser.Scene {
   capture() {
     this.clearArrow();
     const perfect = this.hintLevel === 0;
+    const newKind = firstOfKind(this.save, this.enc.species || 'lumi');
+    if (newKind) this.save.stats.stars++;
     this.save.team.push({ species: this.enc.species || 'lumi', color: this.enc.color, at: Date.now() });
     if (perfect) this.save.stats.stars++;
     store(this.save);
@@ -388,7 +393,7 @@ export class EncounterScene extends Phaser.Scene {
       onComplete: () => this.tweens.add({ targets: this.lumi, x: this.ohmito.x, y: this.ohmito.y, scale: 0, duration: 500, ease: 'Back.in' }),
     });
     this.tweens.add({ targets: this.ohmito, y: 280, duration: 150, yoyo: true, repeat: 3, delay: 1000 });
-    this.say(t('out').capture + (perfect ? ' ' + t('perfect') : ''));
+    this.say(t('out').capture + (perfect ? ' ' + t('perfect') : '') + (newKind ? ' ' + t('newKind') : ''));
     this.finish();
   }
 

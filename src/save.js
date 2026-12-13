@@ -10,6 +10,8 @@ export function fresh() {
     lang: null, name: '', follower: 0, mission: 'none', team: [], pos: { ...START_POS },
     mapV: MAP_VERSION, zones: [], seen: '', seenCave: '',
     stats: { connects: 0, hints: 0, stars: 0, burnt: 0 },
+    // stars spent in the shop, hats bought and the one worn, the rocks at the cave, Sparks met
+    spent: 0, owned: [], hat: null, rocksGone: false, seenSpecies: [],
   };
 }
 
@@ -26,6 +28,10 @@ export function upgrade(s) {
     out.mapV = MAP_VERSION;
   }
   if (!Array.isArray(out.zones)) out.zones = [];
+  if (!Array.isArray(out.owned)) out.owned = [];
+  if (out.hat && !out.owned.includes(out.hat)) out.hat = null;
+  // Sparks already caught count as met
+  if (!Array.isArray(s.seenSpecies)) out.seenSpecies = [...new Set((out.team || []).map((m) => m.species || 'lumi'))];
   return out;
 }
 

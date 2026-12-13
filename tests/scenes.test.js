@@ -9,6 +9,9 @@ const flags = [
   ['src/scenes/EncounterScene.js', 'exiting', 'init(enc) {'],
   ['src/scenes/BagScene.js', 'closing', 'init('],
   ['src/scenes/LessonScene.js', 'closing', 'init('],
+  ['src/scenes/BlastScene.js', 'closing', 'init('],
+  ['src/scenes/ShopScene.js', 'closing', 'init('],
+  ['src/scenes/LogScene.js', 'closing', 'init('],
   ['src/scenes/NameScene.js', 'done', 'create() {'],
 ];
 

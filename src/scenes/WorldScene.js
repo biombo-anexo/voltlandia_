@@ -1,10 +1,15 @@
 import Phaser from 'phaser';
 import { t } from '../i18n.js';
 import { store } from '../save.js';
-import { MAP, MAP_W, MAP_H, CAVE, CAVE_W, CAVE_H, CAVE_OY, CAVE_ARRIVE, WORLD_ARRIVE, VOLTA_POS, START_POS, SIGNS, zoneAt, reveal, charAt, areaOf } from '../data/map.js';
+import { MAP, MAP_W, MAP_H, CAVE, CAVE_W, CAVE_H, CAVE_OY, CAVE_ARRIVE, WORLD_ARRIVE, CAVE_DOOR, VOLTA_POS, START_POS, SIGNS, zoneAt, reveal, charAt, areaOf } from '../data/map.js';
 import { TILE_KEYS, SOLID, ENCOUNTER } from '../sprites.js';
 import { makeEncounter, needsTutorial, TUTORIAL_ENCOUNTER, followerOf, texOf } from '../logic.js';
 import { playMusic } from '../audio.js';
+import { openBlast } from './BlastScene.js';
+import { openShop } from './ShopScene.js';
+
+// the door of the hat shop in Pueblo Ohm
+const SHOP_DOOR = { x: 47, y: 33 };
 
 const T = 16;
 const STEP_MS = 150;
@@ -41,7 +46,10 @@ export class WorldScene extends Phaser.Scene {
     this.explore();
     this.facing = 'down';
     this.player = this.add.sprite(0, 0, 'player-down-0').setOrigin(0.5, 0.75).setDepth(10);
+    // the hat bought at the shop sits on the player's head
+    this.hat = this.add.image(0, 0, 'hat-beanie-down').setOrigin(0.5, 0.8).setDepth(10.5).setVisible(false);
     this.placePlayer();
+    this.refreshHat();
     // the chosen Lumi walks one tile behind the player
     this.follower = this.add.image(0, 0, 'lumi-red').setScale(0.5).setOrigin(0.5, 0.8).setDepth(9).setVisible(false);
     this.followerTile = { ...this.tile };
@@ -55,6 +63,12 @@ export class WorldScene extends Phaser.Scene {
     this.tweens.add({ targets: this.bang, y: this.bang.y - 3, duration: 350, yoyo: true, repeat: -1 });
     this.bang.setVisible(this.save.mission !== 'done');
 
+    // rocks over the mouth of Cueva Tesla, until the crystal charge cracks them
+    this.rocks = this.add.image(CAVE_DOOR.x * T + 8, CAVE_DOOR.y * T + 8, 'rockpile').setDepth(8).setVisible(!this.save.rocksGone);
+    // a star over the hat shop door
+    const star = this.add.image(SHOP_DOOR.x * T + 8, SHOP_DOOR.y * T - 6, 'shopstar').setDepth(11);
+    this.tweens.add({ targets: star, y: star.y - 2, duration: 600, yoyo: true, repeat: -1 });
+
     const cam = this.cameras.main;
     cam.setZoom(3).startFollow(this.player, true, 0.2, 0.2);
     this.enterArea(areaOf(this.tile.y));
@@ -64,7 +78,7 @@ export class WorldScene extends Phaser.Scene {
     this.moving = false;
     this.warnedGrass = false;
     this.events.on('wake', (sys, result) => { this.playAreaMusic(); this.afterEncounter(result); });
-    this.events.on('resume', () => this.refreshFollower());
+    this.events.on('resume', () => { this.refreshFollower(); this.refreshHat(); });
   }
 
   /** Set the camera, darkness and music for the world or the cave. */
@@ -107,15 +121,48 @@ export class WorldScene extends Phaser.Scene {
 
   placePlayer() { this.player.setPosition(this.tile.x * T + 8, this.tile.y * T + 12); }
 
+  /** Show the hat the player wears, turned the way they face. */
+  refreshHat() {
+    const id = this.registry.get('save').hat;
+    if (!this.hat) return;
+    if (!id) return this.hat.setVisible(false);
+    const dir = this.facing === 'left' || this.facing === 'right' ? 'side' : this.facing || 'down';
+    this.hat.setTexture(`hat-${id}-${dir}`).setFlipX(this.facing === 'left').setVisible(true);
+  }
+
+  rocksHere(x, y) { return !this.save.rocksGone && this.charAt(x, y) === 'C'; }
+
+  /** Profe Volta explains the rocks, then the crystal charge puzzle opens. */
+  rocksPuzzle() {
+    this.ui.say(t('rocksIntro'), 'volta-portrait', () => openBlast(this, ['World', 'UI']));
+  }
+
+  /** Called by the puzzle when the rocks blow apart. */
+  rocksBlown() {
+    this.save = this.registry.get('save');
+    const cam = this.cameras.main;
+    cam.shake(300, 0.01);
+    for (let i = 0; i < 12; i++) {
+      const d = this.add.image(this.rocks.x, this.rocks.y, 'spark').setDepth(12).setTint(0xb0a090);
+      const a = (i / 12) * Math.PI * 2;
+      this.tweens.add({ targets: d, x: d.x + Math.cos(a) * 22, y: d.y + Math.sin(a) * 16, alpha: 0, duration: 500, onComplete: () => d.destroy() });
+    }
+    this.tweens.add({ targets: this.rocks, alpha: 0, scale: 0.4, duration: 400, onComplete: () => this.rocks.setVisible(false) });
+    this.ui.refreshHud();
+    this.time.delayedCall(450, () => this.ui.say([t('rocksGone')], null));
+  }
+
   charAt(x, y) { return charAt(x, y); }
 
   blocked(x, y) {
     if (x === VOLTA_POS.x && y === VOLTA_POS.y) return true;
+    if (this.rocksHere(x, y)) return true;
     return SOLID.has(this.charAt(x, y));
   }
 
   update(time) {
     if (this.dark.visible) this.dark.setPosition(this.player.x, this.player.y - 4);
+    this.hat.setPosition(this.player.x, this.player.y);
     const ui = this.ui;
     if (!ui || !ui.touch || ui.dialogOpen || this.moving || this.inEncounter) return;
     const k = this.keys;
@@ -140,12 +187,15 @@ export class WorldScene extends Phaser.Scene {
     this.facing = dir;
     const tex = dir === 'left' || dir === 'right' ? 'side' : dir;
     this.player.setTexture(`player-${tex}-${frame}`).setFlipX(dir === 'left');
+    this.refreshHat();
   }
 
   step(dir) {
     const [dx, dy] = DIRS[dir];
     const nx = this.tile.x + dx, ny = this.tile.y + dy;
     this.face(dir);
+    // walking into the rocks opens the puzzle, but not again right after closing it
+    if (this.rocksHere(nx, ny)) return this.game.loop.time - (this.rocksClosedAt || -1e9) > 1500 ? this.rocksPuzzle() : undefined;
     if (this.blocked(nx, ny)) return;
     this.moving = true;
     const from = { ...this.tile };
@@ -192,6 +242,8 @@ export class WorldScene extends Phaser.Scene {
     const ch = this.charAt(x, y);
     if (x === VOLTA_POS.x && y === VOLTA_POS.y) return this.talkVolta();
     if (ch === 's' || ch === 'S') return this.ui.say(t('signText', SIGNS[`${x},${y}`]), null);
+    if (this.rocksHere(x, y)) return this.rocksPuzzle();
+    if (ch === 'D' && x === SHOP_DOOR.x && y === SHOP_DOOR.y) return this.ui.say(t('shopDoor'), null, () => openShop(this, ['World', 'UI']));
     if (ch === 'D') return this.ui.say(t('doorClosed'), null);
     if (ch === 'P') return this.ui.say(t('labClosed'), null);
   }

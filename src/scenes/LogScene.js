@@ -1,0 +1,79 @@
+import Phaser from 'phaser';
+import { t } from '../i18n.js';
+import { txt, button, TITLE } from '../ui.js';
+import { logEntries } from '../extras.js';
+import { LUMI_COLORS } from '../logic.js';
+
+/** Open the Spark log over the scenes in `pause`; they come back when it closes. */
+export function openLog(caller, pause = []) {
+  pause.forEach((k) => caller.scene.pause(k));
+  caller.scene.launch('Log', { resume: pause });
+  caller.scene.bringToTop('Log');
+}
+
+// The Spark log: every kind of Spark, unknown until met, a dark shape until caught.
+export class LogScene extends Phaser.Scene {
+  constructor() { super('Log'); }
+
+  init(data) {
+    this.resumeKeys = data.resume || [];
+    this.closing = false;
+  }
+
+  create() {
+    const save = this.registry.get('save');
+    const list = logEntries(save);
+    this.add.rectangle(0, 0, 960, 540, 0x1a1c2c, 0.8).setOrigin(0).setInteractive();
+    this.add.rectangle(14, 14, 932, 512, 0x333c57).setOrigin(0).setStrokeStyle(4, 0xf4f4f4);
+    txt(this, 34, 24, t('logTitle'), 30, '#f7e26b', { fontFamily: TITLE });
+    button(this, 786, 24, 140, 44, t('close'), () => this.close(), 0xb13e53).label.setFontSize(20);
+    const seen = list.filter((e) => e.status !== 'unknown').length;
+    const caught = list.filter((e) => e.status === 'caught').length;
+    txt(this, 34, 70, t('logCount', seen, caught, list.length), 21, '#73eff7');
+
+    const zones = t('zoneNames');
+    list.forEach((e, i) => {
+      const x = 34 + (i % 3) * 300, y = 110 + Math.floor(i / 3) * 206;
+      const known = e.status !== 'unknown', got = e.status === 'caught';
+      this.add.rectangle(x, y, 288, 196, got ? 0x1a1c2c : 0x29293d).setOrigin(0).setStrokeStyle(3, got ? 0xf7e26b : 0x566c86);
+      txt(this, x + 8, y + 4, `#${i + 1}`, 14, '#94b0c2');
+      const color = e.caughtColors[0] || e.colors[0];
+      if (known) {
+        const img = this.add.image(x + 54, y + 62, `${e.id}-${color}`).setScale(1.6);
+        if (!got) img.setTintFill(0x0d0e18);
+      } else {
+        txt(this, x + 54, y + 44, '?', 44, '#566c86', { fontFamily: TITLE }).setOrigin(0.5, 0);
+      }
+      const name = known ? t('speciesNames')[e.id] : '???';
+      txt(this, x + 108, y + 12, name, 24, '#f4f4f4', { fontFamily: TITLE });
+      const status = got ? t('logCaught', e.count) : known ? t('logSeen') : t('logUnknown');
+      txt(this, x + 108, y + 46, status, 17, got ? '#a7f070' : known ? '#ffcd75' : '#94b0c2');
+      if (!known) return;
+      // colour dots: bright for the colours caught, dim for the rest
+      e.colors.forEach((c, j) => {
+        const on = e.caughtColors.includes(c);
+        this.add.circle(x + 116 + j * 22, y + 84, 7, Phaser.Display.Color.HexStringToColor(LUMI_COLORS[c].body).color, on ? 1 : 0.25)
+          .setStrokeStyle(2, on ? 0xf4f4f4 : 0x566c86);
+      });
+      const facts = [
+        t('logLeds', e.leds, Math.min(...e.vfs)),
+        t('logHome', e.homes.map((z) => zones[z]).join(', ')),
+        got ? t('logFacts')[e.id] : '',
+      ].filter(Boolean).join('\n');
+      const f = txt(this, x + 10, y + 104, facts, 15, '#d4d9e4', { wordWrap: { width: 270 }, lineSpacing: -2 });
+      for (let size = 14; f.height > 88 && size >= 12; size--) f.setFontSize(Math.round(size * 1.3));
+    });
+
+    const k = this.input.keyboard;
+    k.on('keydown-ESC', () => this.close());
+    k.on('keydown-B', () => this.close());
+    this.cameras.main.fadeIn(180, 26, 28, 44);
+  }
+
+  close() {
+    if (this.closing) return;
+    this.closing = true;
+    this.resumeKeys.forEach((k) => this.scene.resume(k));
+    this.scene.stop();
+  }
+}

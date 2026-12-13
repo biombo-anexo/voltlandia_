@@ -85,6 +85,56 @@ function player(frame, dir) {
   return p.outline();
 }
 
+// Hats from the shop, drawn over the player's cap. 16 x 20: row 4 of the hat lines up with row 0 of the player.
+export function hat(id, dir) {
+  const p = new Px(16, 20);
+  const r = (x, y, w, h, c) => p.rect(x, y + 4, w, h, c);
+  const d = (x, y, c) => p.set(x, y + 4, c);
+  const side = dir === 'side';
+  if (id === 'beanie') {
+    r(5, 0, 6, 1, PAL.e); r(4, 1, 8, 3, PAL.e); r(4, 3, 8, 1, PAL.l);
+    r(6, 1, 1, 2, PAL.E); r(9, 1, 1, 2, PAL.E);
+    d(7, -1, PAL.Y); d(8, -1, PAL.Y);
+  } else if (id === 'santa') {
+    r(6, 0, 4, 1, PAL.r); r(5, 1, 6, 1, PAL.r); r(4, 2, 8, 1, PAL.r); r(3, 3, 10, 1, PAL.w);
+    const tip = side ? [[5, -1], [4, -1], [3, 0]] : [[10, -1], [11, -1], [12, 0]];
+    tip.slice(0, 2).forEach(([x, y]) => d(x, y, PAL.r));
+    const [bx, by] = tip[2]; d(bx, by, PAL.w); d(bx, by + 1, PAL.w); d(bx + (side ? -1 : 1), by + 1, PAL.w);
+  } else if (id === 'hardhat') {
+    r(5, 0, 6, 1, PAL.Y); r(4, 1, 8, 2, PAL.Y); r(3, 3, 10, 1, '#d8a020');
+    r(7, 0, 2, 3, PAL.w); d(5, 1, PAL.w);
+  } else if (id === 'antenna') {
+    r(5, 1, 6, 2, PAL.B); r(4, 2, 8, 1, PAL.B); r(3, 3, 10, 1, PAL.b);
+    d(8, 0, PAL.g); d(8, -1, PAL.g); d(8, -2, PAL.g);
+    d(7, -3, PAL.r); d(8, -3, PAL.R); d(9, -3, PAL.r); d(8, -4, PAL.r);
+  } else if (id === 'crown') {
+    r(4, 1, 8, 3, PAL.Y); r(4, 3, 8, 1, '#d8a020');
+    [4, 7, 8, 11].forEach((x) => d(x, 0, PAL.Y)); d(4, -1, PAL.Y); d(11, -1, PAL.Y); d(7, -1, PAL.Y); d(8, -1, PAL.Y);
+    d(5, 2, PAL.r); d(8, 2, PAL.C); d(10, 2, PAL.l);
+  }
+  p.outline();
+  // no outline across the face: the brim already sits right on it
+  for (let y = 8; y < 20; y++) for (let x = 0; x < 16; x++) p.set(x, y, null);
+  return p;
+}
+
+/** Boulders piled over the cave mouth, on a clear background. */
+function rockPile() {
+  const p = new Px(16, 16);
+  p.disc(4.5, 10.5, 4, PAL.G); p.disc(11, 10, 4.5, '#7a6a5a'); p.disc(8, 5.5, 4, PAL.g);
+  p.rect(2, 13, 12, 3, PAL.G);
+  p.set(7, 4, PAL.w); p.set(6, 3, PAL.w); p.set(3, 9, PAL.g); p.set(12, 8, '#a08a74');
+  p.set(9, 12, PAL.k); p.set(5, 12, PAL.k);
+  return p.outline();
+}
+
+/** A small star hung over the shop door. */
+function shopStar() {
+  const p = new Px(9, 9);
+  p.rows(0, 0, ['....Y....', '...YYY...', 'YYYYwYYYY', '.YYYYYYY.', '..YYYYY..', '..YY.YY..', '.YY...YY.']);
+  return p.outline();
+}
+
 function profeVolta() {
   const p = new Px(16, 16);
   p.rect(6, 0, 4, 2, PAL.g); // + terminal
@@ -552,6 +602,9 @@ export function buildTextures(scene) {
 
   for (const dir of ['down', 'up', 'side']) for (const f of [0, 1]) add(scene, `player-${dir}-${f}`, player(f, dir));
   add(scene, 'volta', profeVolta());
+  for (const id of ['beanie', 'santa', 'hardhat', 'antenna', 'crown']) for (const dir of ['down', 'up', 'side']) add(scene, `hat-${id}-${dir}`, hat(id, dir));
+  add(scene, 'rockpile', rockPile());
+  add(scene, 'shopstar', shopStar());
   add(scene, 'volta-portrait', voltaPortrait());
   add(scene, 'ohmito', ohmito());
   // every species in every colour, so any Chispa can be drawn anywhere
