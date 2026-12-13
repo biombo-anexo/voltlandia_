@@ -25,3 +25,11 @@ for (const [file, flag, start] of flags) {
     assert.match(body, new RegExp(`this\\.${flag} = false`));
   });
 }
+
+test('battles and boss fights forget an old explanation panel when they start', () => {
+  for (const [file, start] of [['src/scenes/EncounterScene.js', 'init(enc) {'], ['src/scenes/BossScene.js', 'init(data) {']]) {
+    const src = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    const at = src.indexOf(start);
+    assert.match(src.slice(at, src.indexOf('\n  }\n', at)), /this\.explainClose = null/);
+  }
+});

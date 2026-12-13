@@ -48,18 +48,25 @@ export class LogScene extends Phaser.Scene {
       txt(this, x + 108, y + 12, name, 24, '#f4f4f4', { fontFamily: TITLE });
       const status = got ? t('logCaught', e.count) : known ? t('logSeen') : t('logUnknown');
       txt(this, x + 108, y + 46, status, 17, got ? '#a7f070' : known ? '#ffcd75' : '#94b0c2');
-      if (!known) return;
+      if (!known) {
+        // a hint for the kinds never seen: the biome where they live
+        txt(this, x + 10, y + 104, t('logLook', e.homes.map((z) => zones[z]).join(', ')), 15, '#ffcd75', { wordWrap: { width: 270 } });
+        return;
+      }
       // colour dots: bright for the colours caught, dim for the rest
       e.colors.forEach((c, j) => {
         const on = e.caughtColors.includes(c);
         this.add.circle(x + 116 + j * 22, y + 84, 7, Phaser.Display.Color.HexStringToColor(LUMI_COLORS[c].body).color, on ? 1 : 0.25)
           .setStrokeStyle(2, on ? 0xf4f4f4 : 0x566c86);
       });
-      const facts = [
-        t('logLeds', e.leds, Math.min(...e.vfs)),
-        t('logHome', e.homes.map((z) => zones[z]).join(', ')),
-        got ? t('logFacts')[e.id] : '',
-      ].filter(Boolean).join('\n');
+      // once caught, the card says where each missing colour lives; when all are caught, the fun fact
+      const facts = (got && e.missing.length
+        ? [t('logLeds', e.leds, Math.min(...e.vfs)), ...e.missing.map((m) => t('logMissing', m.color, m.zones.map((z) => zones[z]).join(', ')))]
+        : [
+          t('logLeds', e.leds, Math.min(...e.vfs)),
+          t('logHome', e.homes.map((z) => zones[z]).join(', ')),
+          got ? t('logFacts')[e.id] : '',
+        ]).filter(Boolean).join('\n');
       const f = txt(this, x + 10, y + 104, facts, 15, '#d4d9e4', { wordWrap: { width: 270 }, lineSpacing: -2 });
       for (let size = 14; f.height > 88 && size >= 12; size--) f.setFontSize(Math.round(size * 1.3));
     });

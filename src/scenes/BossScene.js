@@ -7,6 +7,8 @@ import { RESISTORS } from '../logic.js';
 import { colorBands, formatOhms } from '../solver.js';
 import { babble, bindMute, jingle, playMusic } from '../audio.js';
 import { BOSSES, bossJudge, bossRange, bossStartIndex, bossUnit, bossValue } from '../bosses.js';
+import { explainBoss, noteMistake, topicOfBoss } from '../explain.js';
+import { openExplain } from './explainPanel.js';
 
 const BAND_HEX = {
   black: 0x1a1c2c, brown: 0x8a4b2a, red: 0xd03030, orange: 0xf08a24, yellow: 0xf7e26b, green: 0x38b764,
@@ -40,6 +42,8 @@ export class BossScene extends Phaser.Scene {
     this.intro = true;
     this.introStep = 0;
     this.sayCount = 0;
+    this.misses = 0;
+    this.explainClose = null;
     this.rIndex = bossStartIndex(this.boss.phases[0]);
   }
 
@@ -106,13 +110,14 @@ export class BossScene extends Phaser.Scene {
     k.on('keydown-RIGHT', () => this.change(1));
     k.on('keydown-A', () => this.change(-1));
     k.on('keydown-D', () => this.change(1));
-    const go = () => (this.intro ? this.nextIntro() : this.finished ? this.exit() : this.connect());
+    const go = () => (this.explainClose ? this.explainClose() : this.intro ? this.nextIntro() : this.finished ? this.exit() : this.connect());
     k.on('keydown-ENTER', go);
     k.on('keydown-SPACE', go);
     k.on('keydown-H', () => this.hint());
     k.on('keydown-C', () => openCalc(this, ['Boss']));
-    k.on('keydown-ESC', () => this.flee());
+    k.on('keydown-ESC', () => (this.explainClose ? this.explainClose() : this.flee()));
     this.input.on('pointerdown', (pointer, over) => {
+      if (this.explainClose) return; // the explanation handles its own presses
       if (this.intro) { if (this.time.now - this.stepAt > 250) this.nextIntro(); return; }
       if (over && over.length) return;
       if (this.finished && this.time.now - this.finishedAt > 300) this.exit();
@@ -244,10 +249,24 @@ export class BossScene extends Phaser.Scene {
       });
     } else {
       this.tries--;
+      this.misses++;
       this.tweens.add({ targets: this.sprite, angle: 8, duration: 80, yoyo: true, repeat: 2 });
-      if (this.tries <= 0) return this.lose(reading);
+      // every miss counts toward a review of its topic
+      noteMistake(this.save, topicOfBoss(ph));
+      this.registry.set('reviewEnc', null);
+      store(this.save);
       this.say(`${reading}. ${t('bossMiss', r.dir, ph.kind)}`, true);
-      this.busy = false;
+      // Profe Volta explains the miss with the formula and the player's numbers
+      const ohms = this.ohms;
+      const ex = explainBoss(ph, ohms, this.misses >= 3 || this.tries <= 1);
+      this.time.delayedCall(900, () => {
+        if (this.finished) return;
+        openExplain(this, t('explainBoss', ex, formatOhms(ohms), fmtReading(r.value), bossUnit(ph)), () => {
+          if (this.tries <= 0) return this.lose(reading);
+          this.busy = false;
+          this.refresh();
+        });
+      });
     }
     this.refresh();
   }

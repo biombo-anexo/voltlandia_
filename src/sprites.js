@@ -352,6 +352,34 @@ function hatBanner() {
 
 // ---------- Chispas (32 x 32) ----------
 
+// the face every Chispa makes: 'happy' by default, 'scared' right after its LED burns
+let MOOD = 'happy';
+
+function eyes(p, cx, cy, gap = 3.5) {
+  const lx = Math.round(cx - gap - 1), rx = Math.round(cx + gap - 1);
+  if (MOOD === 'scared') {
+    // wide eyes with tiny pupils and worried brows
+    p.rect(lx, cy - 1, 3, 4, PAL.w); p.rect(rx, cy - 1, 3, 4, PAL.w);
+    p.set(lx + 1, cy + 1, PAL.k); p.set(rx + 1, cy + 1, PAL.k);
+    p.set(lx, cy - 2, PAL.k); p.set(lx + 1, cy - 3, PAL.k);
+    p.set(rx + 2, cy - 2, PAL.k); p.set(rx + 1, cy - 3, PAL.k);
+    return;
+  }
+  p.rect(lx, cy, 3, 3, PAL.w); p.rect(rx, cy, 3, 3, PAL.w);
+  p.rect(lx + 1, cy + 1, 2, 2, PAL.k); p.rect(rx + 1, cy + 1, 2, 2, PAL.k);
+}
+
+function mouth(p, x, y, w, smile = false) {
+  if (MOOD === 'scared') {
+    // an open "oh!" mouth
+    const mx = x + Math.floor(w / 2) - 1;
+    p.rect(mx, y - 1, 2, 3, PAL.k);
+    return;
+  }
+  p.rect(x, y, w, 1, PAL.k);
+  if (smile) { p.set(x - 1, y - 1, PAL.k); p.set(x + w, y - 1, PAL.k); }
+}
+
 export function lumi(color = 'red', glow = 0) {
   const c = LUMI_COLORS[color];
   const p = new Px(32, 32);
@@ -362,9 +390,8 @@ export function lumi(color = 'red', glow = 0) {
   p.set(12, 5, c.light);
   if (glow) { p.disc(15.5, 11, 6.5, c.light); p.rect(9, 11, 14, 9, c.light); p.disc(15.5, 7, 3, PAL.Y); p.disc(15.5, 6.5, 1.5, PAL.w); }
   // eyes and smile
-  p.rect(11, 12, 3, 3, PAL.w); p.rect(18, 12, 3, 3, PAL.w);
-  p.rect(12, 13, 2, 2, PAL.k); p.rect(19, 13, 2, 2, PAL.k);
-  p.rect(14, 17, 4, 1, PAL.k); p.set(13, 16, PAL.k); p.set(18, 16, PAL.k);
+  eyes(p, 15.5, 12, 3.5);
+  mouth(p, 14, 17, 4, true);
   // legs: cathode (short, left) and anode (long, right)
   p.rect(11, 22, 2, 5, PAL.g);
   p.rect(19, 22, 2, 9, PAL.g);
@@ -375,12 +402,6 @@ export function lumi(color = 'red', glow = 0) {
 }
 
 // ---------- the other Chispas (32 x 32) ----------
-
-function eyes(p, cx, cy, gap = 3.5) {
-  const lx = Math.round(cx - gap - 1), rx = Math.round(cx + gap - 1);
-  p.rect(lx, cy, 3, 3, PAL.w); p.rect(rx, cy, 3, 3, PAL.w);
-  p.rect(lx + 1, cy + 1, 2, 2, PAL.k); p.rect(rx + 1, cy + 1, 2, 2, PAL.k);
-}
 
 /** Sparkfly: a firefly with an LED for a tail. */
 export function sparkfly(color = 'yellow', glow = 0) {
@@ -414,7 +435,7 @@ export function bloomled(color = 'red', glow = 0) {
   p.disc(15.5, 12, 6, glow ? c.light : c.body);
   if (glow) { p.disc(15.5, 10, 3, PAL.Y); p.disc(15.5, 10, 1.5, PAL.w); }
   eyes(p, 15.5, 11, 2.5);
-  p.rect(14, 15, 3, 1, PAL.k);
+  mouth(p, 14, 15, 3);
   // stem with a leaf, and a wire leg next to it
   p.rect(15, 19, 2, 12, PAL.e);
   p.disc(11, 25, 2.5, PAL.l); p.disc(20.5, 23, 2, PAL.l);
@@ -435,7 +456,7 @@ export function gemelux(color = 'blue', glow = 0) {
     if (glow) p.disc(cx, 10, 2, PAL.Y);
     else p.rect(Math.round(cx - 3), 9, 1, 5, c.light);
     eyes(p, cx, 13, 2);
-    p.rect(Math.round(cx - 1), 17, 3, 1, PAL.k);
+    mouth(p, Math.round(cx - 1), 17, 3);
   }
   p.rect(7, 21, 2, 8, PAL.g); p.rect(23, 21, 2, 10, PAL.g);
   p.rect(13, 21, 6, 1, PAL.g);
@@ -456,7 +477,7 @@ export function zaplet(color = 'white', glow = 0) {
   // LED dome on top
   p.disc(19, 4, 3.5, glow ? PAL.w : c.light);
   eyes(p, 15, 10, 2.5);
-  p.rect(13, 14, 4, 1, PAL.k);
+  mouth(p, 13, 14, 4);
   p.outline();
   [[4, 6], [27, 10], [25, 22], [4, 20]].forEach(([x, y]) => { p.set(x, y, PAL.Y); p.set(x + 1, y, PAL.Y); p.set(x, y + 1, PAL.Y); });
   return p;
@@ -474,7 +495,7 @@ export function crystalux(color = 'violet', glow = 0) {
   if (glow) { p.disc(15.5, 14, 5, c.light); p.disc(15.5, 14, 3, PAL.Y); p.disc(15.5, 14, 1.5, PAL.w); }
   else p.disc(15.5, 14, 3, c.light);
   eyes(p, 15.5, 12, 3);
-  p.rect(14, 17, 3, 1, PAL.k);
+  mouth(p, 14, 17, 3);
   p.rect(11, 27, 2, 4, PAL.g); p.rect(19, 27, 2, 5, PAL.g);
   p.outline();
   [[4, 4], [27, 6], [26, 18], [5, 16]].forEach(([x, y]) => { p.set(x, y, PAL.w); p.set(x - 1, y, c.light); p.set(x + 1, y, c.light); p.set(x, y - 1, c.light); p.set(x, y + 1, c.light); });
@@ -482,6 +503,16 @@ export function crystalux(color = 'violet', glow = 0) {
 }
 
 export const CREATURES = { lumi, sparkfly, bloomled, gemelux, zaplet, crystalux };
+
+/** The same Chispa, frightened: wide eyes, an open mouth and a drop of sweat. */
+export function scared(sp, color) {
+  MOOD = 'scared';
+  try {
+    const p = CREATURES[sp](color, 0);
+    p.disc(27, 7, 1.5, PAL.C); p.set(27, 4, PAL.C); p.set(27, 5, PAL.C); p.set(26, 6, PAL.w);
+    return p;
+  } finally { MOOD = 'happy'; }
+}
 
 export function ohmito() {
   const p = new Px(32, 32);
@@ -853,6 +884,7 @@ export function buildTextures(scene) {
   for (const [sp, draw] of Object.entries(CREATURES)) for (const color of Object.keys(LUMI_COLORS)) {
     add(scene, `${sp}-${color}`, draw(color, 0));
     add(scene, `${sp}-${color}-glow`, draw(color, 1));
+    add(scene, `${sp}-${color}-scared`, scared(sp, color));
   }
   // the dark of the cave: clear around the player, black further out
   if (!scene.textures.exists('dark')) {

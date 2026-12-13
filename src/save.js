@@ -14,6 +14,8 @@ export function fresh() {
     spent: 0, owned: [], hat: null, rocksGone: false, seenSpecies: [],
     // boss fights won: the Supercapacitor, the ESP32 and its gang
     bosses: [],
+    // what people remember: talks per person, deeds they already mentioned; Volta's party; mistakes per topic
+    talks: {}, heard: {}, celebrated: false, mistakes: {}, reviews: {},
   };
 }
 
@@ -32,6 +34,7 @@ export function upgrade(s) {
   if (!Array.isArray(out.zones)) out.zones = [];
   if (!Array.isArray(out.owned)) out.owned = [];
   if (!Array.isArray(out.bosses)) out.bosses = [];
+  for (const k of ['talks', 'heard', 'mistakes', 'reviews']) if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {};
   if (out.hat && !out.owned.includes(out.hat)) out.hat = null;
   // Sparks already caught count as met
   if (!Array.isArray(s.seenSpecies)) out.seenSpecies = [...new Set((out.team || []).map((m) => m.species || 'lumi'))];

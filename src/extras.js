@@ -71,6 +71,18 @@ export const HOMES = (() => {
 })();
 
 /** One line per species: unknown, seen or caught, with what the player has found out. */
+/** Where each colour of each kind lives: COLOR_HOMES[species][color] → zones. */
+export const COLOR_HOMES = (() => {
+  const out = Object.fromEntries(SPECIES_IDS.map((k) => [k, {}]));
+  for (const [zone, sp] of Object.entries(ZONE_SPAWNS)) {
+    for (const [kind, color] of sp.kinds) {
+      const list = out[kind][color] || (out[kind][color] = []);
+      if (!list.includes(zone)) list.push(zone);
+    }
+  }
+  return out;
+})();
+
 export function logEntries(save) {
   const seen = save.seenSpecies || [];
   return SPECIES_IDS.map((id) => {
@@ -81,6 +93,8 @@ export function logEntries(save) {
       id, status, count: mine.length, leds: SPECIES[id].leds,
       colors, caughtColors: colors.filter((c) => mine.some((m) => m.color === c)),
       vfs: colors.map((c) => LUMI_COLORS[c].vf), homes: HOMES[id],
+      // the colours still to catch and where to find each one
+      missing: colors.filter((c) => !mine.some((m) => m.color === c)).map((c) => ({ color: c, zones: COLOR_HOMES[id][c] || [] })),
     };
   });
 }

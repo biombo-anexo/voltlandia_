@@ -4,6 +4,7 @@ import { txt, button, TITLE } from '../ui.js';
 import { store } from '../save.js';
 import { BLAST, BLAST_START, blastCircuit, blastOhms } from '../extras.js';
 import { jingle, babble } from '../audio.js';
+import { noteMistake } from '../explain.js';
 
 /** Open the crystal charge puzzle over the scenes in `pause`; they come back when it closes. */
 export function openBlast(caller, pause = []) {
@@ -173,6 +174,10 @@ export class BlastScene extends Phaser.Scene {
     this.amps.setText(`I = ${BLAST.volts} V ÷ ${ohms} Ω = ${r.ma} mA`);
     if (r.outcome === 'boom') return this.boom(r);
     this.misses++;
+    // series and parallel misses count toward a review with Profe Volta
+    noteMistake(this.save, 'series');
+    store(this.save);
+    this.registry.set('save', this.save);
     if (r.outcome === 'fuse') {
       jingle(this.game, 'burnt');
       this.cameras.main.shake(250, 0.008);

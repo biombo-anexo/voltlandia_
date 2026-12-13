@@ -9,6 +9,8 @@ import { babble, bindMute, jingle, playMusic } from '../audio.js';
 import { openLessons } from './LessonScene.js';
 import { markSeen, firstOfKind } from '../extras.js';
 import { labReading, labNudge } from '../lab.js';
+import { explainMiss, noteMistake } from '../explain.js';
+import { openExplain } from './explainPanel.js';
 
 const BAND_HEX = {
   black: 0x1a1c2c, brown: 0x8a4b2a, red: 0xd03030, orange: 0xf08a24, yellow: 0xf7e26b, green: 0x38b764,
@@ -51,6 +53,7 @@ export class EncounterScene extends Phaser.Scene {
     this.labOpen = false;
     this.labUsed = false;
     this.labBox = null;
+    this.explainClose = null;
   }
 
   create() {
@@ -109,15 +112,15 @@ export class EncounterScene extends Phaser.Scene {
     k.on('keydown-RIGHT', () => this.change(1));
     k.on('keydown-A', () => this.change(-1));
     k.on('keydown-D', () => this.change(1));
-    k.on('keydown-ENTER', () => (this.labOpen ? this.useLab() : this.teaching ? this.nextStep() : this.finished ? this.exit() : this.connect()));
-    k.on('keydown-SPACE', () => (this.labOpen ? this.useLab() : this.teaching ? this.nextStep() : this.finished ? this.exit() : this.connect()));
+    k.on('keydown-ENTER', () => (this.explainClose ? this.explainClose() : this.labOpen ? this.useLab() : this.teaching ? this.nextStep() : this.finished ? this.exit() : this.connect()));
+    k.on('keydown-SPACE', () => (this.explainClose ? this.explainClose() : this.labOpen ? this.useLab() : this.teaching ? this.nextStep() : this.finished ? this.exit() : this.connect()));
     k.on('keydown-H', () => this.hint());
     k.on('keydown-T', () => this.theory());
-    k.on('keydown-ESC', () => (this.labOpen ? this.closeLab() : this.flee()));
+    k.on('keydown-ESC', () => (this.explainClose ? this.explainClose() : this.labOpen ? this.closeLab() : this.flee()));
     k.on('keydown-L', () => (this.labOpen ? this.closeLab() : this.openLab()));
     k.on('keydown-C', () => this.openCalc());
     this.input.on('pointerdown', (pointer, over) => {
-      if (this.labOpen) return; // the lab's own buttons handle presses
+      if (this.labOpen || this.explainClose) return; // the lab and the explanation handle their own presses
       if (over && over.length && !this.teaching) return; // a button handles its own press
       if (this.teaching) { if (this.time.now - this.stepAt > 250) this.nextStep(); return; }
       if (this.finished && this.time.now - this.finishedAt > 300) this.exit();
@@ -186,11 +189,13 @@ export class EncounterScene extends Phaser.Scene {
 
   say(s, portrait = false) {
     this.sayCount++;
-    this.msgPortrait.setVisible(portrait);
+    // true: Profe Volta talks; a texture key: that Spark talks
+    if (portrait) this.msgPortrait.setTexture(portrait === true ? 'volta-portrait' : portrait);
+    this.msgPortrait.setVisible(!!portrait);
     this.msg.setX(portrait ? 96 : 40).setWordWrapWidth(portrait ? 810 : 870).setFontSize(`${Math.round(22 * 1.3)}px`).setText(s);
     // a long line shrinks until it fits the box
     for (let px = 26; this.msg.height > 68 && px >= 16; px -= 2) this.msg.setFontSize(`${px}px`);
-    if (portrait) babble(this, 'volta', s);
+    if (portrait) babble(this, portrait === true ? 'volta' : 'lumi', s);
   }
 
   drawScenery(zone) {
@@ -351,44 +356,58 @@ export class EncounterScene extends Phaser.Scene {
     if (free && this.tutBox) { this.tutBox.destroy(); this.tutBox = null; }
     if (r.outcome === 'capture') return this.capture();
     if (!free) this.tries--;
-    if (r.outcome === 'burnt') {
+    const burnt = r.outcome === 'burnt';
+    if (burnt) {
       this.save.stats.burnt++;
       jingle(this.game, 'burnt');
       this.cameras.main.shake(300, 0.01);
-      this.time.delayedCall(250, () => { this.resetLight(); this.drawLed(true); this.smoke(); });
+      // the LED goes dark and the Spark is frightened: wide eyes, open mouth, trembling
+      this.time.delayedCall(250, () => {
+        this.resetLight(); this.drawLed(true); this.smoke();
+        this.lumi.setTexture(`${texOf(this.enc)}-scared`);
+        this.tweens.add({ targets: this.lumi, angle: 5, duration: 70, yoyo: true, repeat: 7, onComplete: () => this.lumi.setAngle(0) });
+      });
       this.tweens.add({ targets: this.lumi, x: 790, duration: 60, yoyo: true, repeat: 3 });
+      this.time.delayedCall(900, () => {
+        if (!this.finished) this.say(Phaser.Utils.Array.GetRandom(t('sparkScared')), `${texOf(this.enc)}-scared`);
+      });
     } else if (r.outcome === 'hot') {
       this.lumi.setTint(0xff8080);
       this.tweens.add({ targets: this.lumi, angle: 6, duration: 80, yoyo: true, repeat: 3, onComplete: () => this.lumi.clearTint().setAngle(0) });
     }
     this.say(t('out')[r.outcome]);
-    // Profe Volta reads the miss and says which way to go, a little more on each miss
     this.misses++;
+    // a miss on LED circuits counts toward a review with Profe Volta
+    noteMistake(this.save, 'led');
+    this.registry.set('reviewEnc', this.enc);
     const guide = battleGuide(this.enc, this.ohms, this.misses, this.tries);
-    const mine = this.sayCount;
-    if (guide && this.tries > 0) {
-      this.time.delayedCall(1300, () => {
-        if (this.sayCount !== mine || this.finished) return;
-        this.say(t('guide', guide), true);
-        this.pointArrow(guide.dir);
-        if (labNudge(this.tries) && !this.labUsed) {
-          const last = this.sayCount;
-          this.pulse(this.labBtn);
-          this.time.delayedCall(4200, () => { if (this.sayCount === last && !this.finished) this.say(t('labNudge'), true); });
-        }
-        if (free) {
-          const again = this.sayCount;
-          this.time.delayedCall(4200, () => { if (this.sayCount === again && !this.finished) this.say(t('tutAfter'), true); });
-        }
-      });
-    }
     store(this.save);
-    this.time.delayedCall(700, () => {
-      this.busy = false;
-      if (this.tries <= 0) return this.lose();
-      this.refresh();
-    });
     this.refresh();
+    // Profe Volta explains the miss step by step, then points the way
+    this.time.delayedCall(burnt ? 2600 : 1100, () => {
+      if (this.finished) return;
+      const ex = explainMiss(this.enc, this.ohms, !!guide && guide.level >= 3);
+      openExplain(this, t('explainLed', ex, formatOhms(this.ohms)), () => this.afterExplain(guide, free));
+    });
+  }
+
+  /** After the explanation: the Spark runs away on the last try, otherwise Volta points the way. */
+  afterExplain(guide, free) {
+    this.busy = false;
+    if (this.tries <= 0) return this.lose();
+    this.refresh();
+    if (!guide) return;
+    this.say(t('guide', guide), true);
+    this.pointArrow(guide.dir);
+    if (labNudge(this.tries) && !this.labUsed) {
+      const last = this.sayCount;
+      this.pulse(this.labBtn);
+      this.time.delayedCall(4200, () => { if (this.sayCount === last && !this.finished) this.say(t('labNudge'), true); });
+    }
+    if (free) {
+      const again = this.sayCount;
+      this.time.delayedCall(4200, () => { if (this.sayCount === again && !this.finished) this.say(t('tutAfter'), true); });
+    }
   }
 
   smoke() {

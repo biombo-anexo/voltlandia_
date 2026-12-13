@@ -4,12 +4,14 @@ import { store } from '../save.js';
 import { MAP, MAP_W, MAP_H, CAVE, CAVE_W, CAVE_H, CAVE_OY, CAVE_ARRIVE, WORLD_ARRIVE, CAVE_DOOR, VOLTA_POS, START_POS, SIGNS, zoneAt, reveal, charAt, areaOf, LAB, LAB_W, LAB_H, LAB_OY, LAB_ARRIVE, TOWN_ARRIVE, NPCS, npcAt } from '../data/map.js';
 import { TILE_KEYS, SOLID, ENCOUNTER } from '../sprites.js';
 import { makeEncounter, needsTutorial, TUTORIAL_ENCOUNTER, followerOf, texOf } from '../logic.js';
-import { playMusic } from '../audio.js';
+import { playMusic, jingle } from '../audio.js';
 import { openBlast } from './BlastScene.js';
 import { openShop } from './ShopScene.js';
 import { openLessons } from './LessonScene.js';
 import { bossOpen } from '../bosses.js';
 import { logProgress } from '../extras.js';
+import { npcLines, talkTo, allDone } from '../memory.js';
+import { reviewDue, reviewGiven } from '../explain.js';
 
 // the door of the hat shop in Pueblo Ohm
 const SHOP_DOOR = { x: 47, y: 33 };
@@ -97,8 +99,8 @@ export class WorldScene extends Phaser.Scene {
     this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,ENTER,Z');
     this.moving = false;
     this.warnedGrass = false;
-    this.events.on('wake', (sys, result) => { this.playAreaMusic(); this.afterEncounter(result); this.refreshBosses(); });
-    this.events.on('resume', () => { this.refreshFollower(); this.refreshHat(); });
+    this.events.on('wake', (sys, result) => { this.playAreaMusic(); this.afterEncounter(result); this.refreshBosses(); this.time.delayedCall(450, () => this.maybeReview()); });
+    this.events.on('resume', () => { this.refreshFollower(); this.refreshHat(); this.time.delayedCall(300, () => this.maybeReview()); });
   }
 
   /** Set the camera, darkness and music for the world or the cave. */
@@ -292,30 +294,25 @@ export class WorldScene extends Phaser.Scene {
   talkNpc(n) {
     const spr = this.npcs[n.id] && this.npcs[n.id].spr;
     if (spr && !n.boss) spr.setFlipX(this.tile.x < n.x);
-    if (!n.boss) return this.ui.say(t('npc')[n.id], null);
+    if (!n.boss) {
+      // each person remembers your talks and what you have done since
+      const lines = npcLines(n.id, this.save, {
+        intro: t('npc'), alt: t('npcAlt'), again: t('npcAgain'), hello: t('npcHello'), news: (id, e) => t('npcNews', id, e),
+      });
+      store(this.save);
+      return this.ui.say(lines, null);
+    }
     const beaten = this.save.bosses || [];
     if (beaten.includes(n.boss)) return this.ui.say(t('bossFriend')[n.boss], null);
     if (!bossOpen(n.boss, beaten)) return this.ui.say(t('bossLocked'), null);
     this.startBoss(n.boss);
   }
-
-  startBoss(id) {
-    this.inEncounter = true;
-    const cam = this.cameras.main;
-    cam.shake(250, 0.006);
-    cam.flash(250, 177, 62, 83);
-    this.time.delayedCall(320, () => {
-      this.scene.sleep('UI');
-      this.scene.sleep();
-      this.scene.launch('Boss', { id });
-    });
-  }
-
   talkVolta() {
     // Volta turns to face the player
     this.volta.setFlipX(this.tile.x < VOLTA_POS.x);
     const s = this.save;
     if (s.mission === 'none') {
+      talkTo('volta', s);
       this.ui.say(t('voltaIntro', s.name), 'volta-portrait', () => {
         s.mission = 'catchLumi';
         store(s);
@@ -323,18 +320,51 @@ export class WorldScene extends Phaser.Scene {
         // the first lesson, with drawings, right after the talk
         openLessons(this, { topic: 'ohm', pause: ['World', 'UI'] });
       });
-    } else if (s.mission === 'done') {
-      this.ui.say(t('voltaLater', s, logProgress(s)), 'volta-portrait');
+      return;
+    }
+    if (allDone(s) && !s.celebrated) return this.celebrate();
+    // Volta remembers what you did since you last talked
+    const { news } = talkTo('volta', s);
+    store(s);
+    const told = t('voltaNews');
+    if (s.mission === 'done') {
+      const lines = s.celebrated ? t('voltaAfterParty', s.name) : t('voltaLater', s, logProgress(s));
+      this.ui.say([...news.map((e) => told[e]).filter(Boolean), ...lines], 'volta-portrait');
     } else if (s.team.length === 0) {
-      this.ui.say(t('voltaWaiting'), 'volta-portrait');
+      this.ui.say([...news.map((e) => told[e]).filter(Boolean), ...t('voltaWaiting')], 'volta-portrait');
     } else {
-      this.ui.say(t('voltaDone', s.team.length, s.name), 'volta-portrait', () => {
+      // the first report already tells the Supercapacitor news in its own words
+      const extra = news.filter((e) => e !== 'supercap').map((e) => told[e]).filter(Boolean);
+      this.ui.say([...extra, ...t('voltaDone', s.team.length, s.name, s)], 'volta-portrait', () => {
         s.mission = 'done';
         store(s);
         this.bang.setVisible(false);
         this.ui.refreshHud();
       });
     }
+  }
+
+  /** Everything is done: Volta throws a party. */
+  celebrate() {
+    const s = this.save;
+    s.celebrated = true;
+    s.mission = 'done';
+    talkTo('volta', s);
+    store(s);
+    this.bang.setVisible(false);
+    jingle(this.game, 'party');
+    this.cameras.main.flash(300, 255, 240, 160);
+    const colors = [0xff5050, 0xffe14a, 0x50e070, 0x5aa0ff, 0xffffff, 0xc070ff];
+    for (let i = 0; i < 40; i++) {
+      const c = this.add.image(this.volta.x + Phaser.Math.Between(-60, 60), this.volta.y - 50 - Phaser.Math.Between(0, 40), 'spark')
+        .setDepth(20).setTint(colors[i % colors.length]).setScale(0.6 + Math.random() * 0.6);
+      this.tweens.add({
+        targets: c, y: c.y + 90 + Math.random() * 40, x: c.x + Phaser.Math.Between(-20, 20), angle: Phaser.Math.Between(-180, 180),
+        alpha: 0, delay: i * 25, duration: 1400 + Math.random() * 600, onComplete: () => c.destroy(),
+      });
+    }
+    this.tweens.add({ targets: this.volta, angle: 8, duration: 140, yoyo: true, repeat: 5, onComplete: () => this.volta.setAngle(0) });
+    this.ui.say(t('voltaCelebrate', s.name, s.stats), 'volta-portrait');
   }
 
   startEncounter() {
@@ -366,6 +396,24 @@ export class WorldScene extends Phaser.Scene {
     if (!this.follower.visible) return;
     this.follower.setDepth(to.y > this.tile.y ? 11 : 9); // in front when it walks below the player
     this.tweens.add({ targets: this.follower, x: to.x * T + 8, y: to.y * T + 12, alpha: 1, duration: STEP_MS });
+  }
+
+  /** Too many misses on one topic: Profe Volta goes over it in depth, then opens that lesson. */
+  maybeReview() {
+    this.save = this.registry.get('save') || this.save;
+    const topic = reviewDue(this.save);
+    if (!topic || this.reviewing) return;
+    if (this.scene.isPaused('World') || !this.scene.isActive('World')) return;
+    // wait for any talk on screen to end first
+    if (this.ui.dialogOpen) { this.time.delayedCall(1000, () => this.maybeReview()); return; }
+    this.reviewing = true;
+    reviewGiven(this.save, topic);
+    store(this.save);
+    const enc = topic === 'led' ? this.registry.get('reviewEnc') : null;
+    this.ui.say(t('review', topic), 'volta-portrait', () => {
+      this.reviewing = false;
+      openLessons(this, { topic, enc, pause: ['World', 'UI'] });
+    });
   }
 
   afterEncounter() {
