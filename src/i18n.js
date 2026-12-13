@@ -1,3 +1,4 @@
+import { WS } from './workshopText.js';
 // Spanish and English text. Spanish is the default unless the browser asks for another language.
 const S = {
   es: {
@@ -100,7 +101,7 @@ const S = {
       pescador: 'Shhh... sigo pescando. Ya me conoces.',
       minera: 'Sigo picando piedra. Si encuentras cristales, avísame.',
       explorador: 'Sigo buscando Cristalux en el musgo. ¡Este sitio es enorme!',
-      amper: 'Profe Volta y yo seguimos ordenando el laboratorio. ¡Gracias por la ayuda!',
+      amper: 'Las mesas del taller funcionan: en la de trabajo puedes programar un ESP32. ¡Pruébala!',
     },
     npcNews: (id, e) => ({
       pila: { firstCatch: '¡Vi tu Chispa! ¡Qué bonita! Algún día yo también voy a encender LEDs.', hat: '¡Qué sombrero tan elegante!' },
@@ -340,7 +341,7 @@ const S = {
       pescador: ['Shhh, que se espantan los Gemelux. Soy Tito, el pescador.', 'Ese Supercondensador gigante se adueñó del muelle izquierdo. Dicen que solo cede si controlas cuánto tarda en cargarse.'],
       minera: ['Soy Marta, minera del Cerro Tesla. La cueva está al sureste, pero unas rocas tapan la entrada.', 'Con 9 V y unos 30 Ω pasan 300 mA. Con eso, cualquier carga de cristal truena.'],
       explorador: ['¡Uf, qué oscuro! Soy Leo, explorador. Vine buscando Cristalux.', 'Viven en el musgo brillante. Son LEDs violetas de 3,4 V: necesitan baterías grandes.'],
-      amper: ['¡Llegaste! Soy Ámper, el ayudante de Profe Volta. Una pandilla de componentes rebeldes se tomó el laboratorio.', 'El Diodo, el Condensador, el Transistor y el Potenciómetro. Y al fondo, su jefe: el ESP32.', 'Cada uno te reta con un circuito distinto. Vence a los cuatro y el ESP32 tendrá que pelear contigo.'],
+      amper: ['¡Llegaste! Soy Ámper, el ayudante de Profe Volta. Una pandilla de componentes rebeldes se tomó el laboratorio.', 'El Diodo, el Condensador, el Transistor y el Potenciómetro. Y al fondo, su jefe: el ESP32.', 'Cada uno te reta con un circuito distinto. Vence a los cuatro y el ESP32 tendrá que pelear contigo.', 'Y no te pierdas el taller: las mesas, el estante y los osciloscopios funcionan. Párate frente a uno y pulsa A.'],
     },
     // boss fights
     bossNames: { supercap: 'Supercondensador Gigante', esp32: 'ESP32, jefe de la pandilla', diode: 'Diodo Rebelde', cap: 'Condensador Gruñón', transistor: 'Transistor Matón', pot: 'Potenciómetro Tramposo' },
@@ -532,7 +533,7 @@ const S = {
       pescador: 'Shhh... still fishing. You know me.',
       minera: 'Still breaking rocks. If you find crystals, let me know.',
       explorador: 'Still looking for Crystaluxes in the moss. This place is huge!',
-      amper: 'Profe Volta and I are still tidying the lab. Thanks for the help!',
+      amper: 'The workshop benches work: on the workbench you can program an ESP32. Give it a try!',
     },
     npcNews: (id, e) => ({
       pila: { firstCatch: 'I saw your Spark! So pretty! One day I will light LEDs too.', hat: 'What a stylish hat!' },
@@ -765,7 +766,7 @@ const S = {
       pescador: ["Shhh, you'll scare the Gemeluxes. I'm Tito, the fisher.", 'That giant Supercapacitor took the left dock. They say it only gives in if you control how long it takes to charge.'],
       minera: ["I'm Marta, a Tesla Hills miner. The cave is to the southeast, but rocks block the way in.", 'With 9 V and about 30 Ω you get 300 mA. That will crack any crystal charge.'],
       explorador: ["Phew, it's dark! I'm Leo, an explorer. I came looking for Crystaluxes.", 'They live in the glowing moss. They are 3.4 V violet LEDs: they need big batteries.'],
-      amper: ["You made it! I'm Amper, Profe Volta's assistant. A gang of rebel components took over the lab.", 'The Diode, the Capacitor, the Transistor and the Potentiometer. And at the back, their boss: the ESP32.', 'Each one challenges you with a different circuit. Beat all four and the ESP32 will have to face you.'],
+      amper: ["You made it! I'm Amper, Profe Volta's assistant. A gang of rebel components took over the lab.", 'The Diode, the Capacitor, the Transistor and the Potentiometer. And at the back, their boss: the ESP32.', 'Each one challenges you with a different circuit. Beat all four and the ESP32 will have to face you.', 'And do not miss the workshop: the benches, the rack and the oscilloscopes work. Stand in front of one and press A.'],
     },
     bossNames: { supercap: 'Giant Supercapacitor', esp32: 'ESP32, gang boss', diode: 'Rebel Diode', cap: 'Grumpy Capacitor', transistor: 'Bully Transistor', pot: 'Sneaky Potentiometer' },
     bossIntro: {
@@ -858,6 +859,9 @@ const S = {
     },
   },
 };
+
+Object.assign(S.es, WS.es);
+Object.assign(S.en, WS.en);
 
 let lang = 'es';
 export function initLang(saved) {

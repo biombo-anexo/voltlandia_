@@ -7,6 +7,8 @@ import { makeEncounter, needsTutorial, TUTORIAL_ENCOUNTER, followerOf, texOf } f
 import { playMusic, jingle } from '../audio.js';
 import { openBlast } from './BlastScene.js';
 import { openShop } from './ShopScene.js';
+import { openWorkbench } from './WorkbenchScene.js';
+import { TOOLS, workshopOf, CHALLENGES } from '../workbench.js';
 import { openLessons } from './LessonScene.js';
 import { bossOpen } from '../bosses.js';
 import { logProgress } from '../extras.js';
@@ -286,8 +288,19 @@ export class WorldScene extends Phaser.Scene {
     if (ch === 'D') return this.ui.say(t('doorClosed'), null);
     if (ch === 'P') {
       if (this.save.mission !== 'done') return this.ui.say(t('labClosed'), null);
-      return this.ui.say(t('labEnter'), null, () => this.warp(LAB_ARRIVE));
+      return this.ui.say([...t('labEnter'), t('labEnterWorkshop')], null, () => this.warp(LAB_ARRIVE));
     }
+    if (TOOLS[ch] && areaOf(y) === 'lab') return this.useTool(TOOLS[ch]);
+  }
+
+  /** A bench, rack or oscilloscope in the lab: Volta explains it the first time, then it opens. */
+  useTool(tool) {
+    const w = workshopOf(this.save);
+    const open = () => openWorkbench(this, { tab: tool, pause: ['World', 'UI'] });
+    if (w.guided[tool]) return open();
+    w.guided[tool] = true;
+    store(this.save);
+    this.ui.say(t('wbGuide')[tool], 'volta-portrait', open);
   }
 
   /** People share a tip; components of the gang (and the Supercapacitor) want a fight. */
@@ -329,7 +342,9 @@ export class WorldScene extends Phaser.Scene {
     const told = t('voltaNews');
     if (s.mission === 'done') {
       const lines = s.celebrated ? t('voltaAfterParty', s.name) : t('voltaLater', s, logProgress(s));
-      this.ui.say([...news.map((e) => told[e]).filter(Boolean), ...lines], 'volta-portrait');
+      // Volta keeps inviting you to his workshop until its challenges are done
+      const shop = t('voltaWorkshop', workshopOf(s).done.length, CHALLENGES.length);
+      this.ui.say([...news.map((e) => told[e]).filter(Boolean), ...lines, ...(shop ? [shop] : [])], 'volta-portrait');
     } else if (s.team.length === 0) {
       this.ui.say([...news.map((e) => told[e]).filter(Boolean), ...t('voltaWaiting')], 'volta-portrait');
     } else {

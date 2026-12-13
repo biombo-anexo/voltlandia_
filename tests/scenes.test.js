@@ -14,6 +14,7 @@ const flags = [
   ['src/scenes/LogScene.js', 'closing', 'init('],
   ['src/scenes/NameScene.js', 'done', 'create() {'],
   ['src/scenes/BossScene.js', 'exiting', 'init(data) {'],
+  ['src/scenes/WorkbenchScene.js', 'closing', 'init(data) {'],
 ];
 
 for (const [file, flag, start] of flags) {

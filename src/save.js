@@ -16,6 +16,8 @@ export function fresh() {
     bosses: [],
     // what people remember: talks per person, deeds they already mentioned; Volta's party; mistakes per topic
     talks: {}, heard: {}, celebrated: false, mistakes: {}, reviews: {},
+    // Volta's workshop: challenges done and tools already explained
+    workshop: { done: [], guided: {} },
   };
 }
 
@@ -35,6 +37,9 @@ export function upgrade(s) {
   if (!Array.isArray(out.owned)) out.owned = [];
   if (!Array.isArray(out.bosses)) out.bosses = [];
   for (const k of ['talks', 'heard', 'mistakes', 'reviews']) if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {};
+  if (!out.workshop || typeof out.workshop !== 'object' || Array.isArray(out.workshop)) out.workshop = { done: [], guided: {} };
+  if (!Array.isArray(out.workshop.done)) out.workshop.done = [];
+  if (!out.workshop.guided || typeof out.workshop.guided !== 'object') out.workshop.guided = {};
   if (out.hat && !out.owned.includes(out.hat)) out.hat = null;
   // Sparks already caught count as met
   if (!Array.isArray(s.seenSpecies)) out.seenSpecies = [...new Set((out.team || []).map((m) => m.species || 'lumi'))];
