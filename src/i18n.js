@@ -49,13 +49,17 @@ const S = {
       'Ah, y dos problemas. En el muelle izquierdo del Lago Capacitor se instaló un Supercondensador gigante que no deja pescar a nadie.',
       'Y una pandilla de componentes rebeldes se metió en mi laboratorio, con un ESP32 de jefe. Te dejé la puerta abierta: está aquí detrás de mí.',
     ],
-    voltaLater: (save) => {
+    voltaLater: (save, log = { kinds: 0, total: 6, missingColors: 0 }) => {
       const b = save.bosses || [];
       const gang = ['diode', 'cap', 'transistor', 'pot'].filter((g) => b.includes(g)).length;
       if (!b.includes('supercap') && gang < 4) return ['Dos retos te esperan: el Supercondensador del Lago Capacitor y la pandilla de mi laboratorio (la puerta detrás de mí).', 'Contra un condensador, piensa en el tiempo: τ = R × C. Contra los LEDs, en la corriente: I = V ÷ R.'];
       if (!b.includes('supercap')) return ['¡Recuperaste mi laboratorio! Falta el Supercondensador del muelle izquierdo, en el Lago Capacitor.', 'Un condensador tarda en cargarse una constante de tiempo: τ = R × C. Más resistencia, carga más lenta.'];
       if (!b.includes('esp32')) return [`Ya vas ${gang} de 4 en la pandilla de mi laboratorio. ${gang === 4 ? '¡Solo falta el ESP32!' : 'Cuando caigan los cuatro, el ESP32 tendrá que pelear.'}`, 'Ojo: un pin del ESP32 da solo 3,3 V y aguanta poca corriente. Cuida cada miliamperio.'];
-      return [`¡${save.name}, venciste a todos los jefes! Eres oficialmente ingeniera o ingeniero de Voltlandia.`, 'Sigue atrapando Chispas: todavía hay especies que llenar en tu Bitácora.'];
+      return [`¡${save.name}, venciste a todos los jefes! Eres oficialmente ingeniera o ingeniero de Voltlandia.`, log.kinds < log.total
+        ? `Sigue atrapando Chispas: te ${log.total - log.kinds === 1 ? 'falta 1 especie' : `faltan ${log.total - log.kinds} especies`} en tu Bitácora.`
+        : log.missingColors > 0
+          ? `¡Ya tienes las ${log.total} especies! Si quieres, busca los colores que te faltan: ${log.missingColors === 1 ? 'queda 1' : `quedan ${log.missingColors}`}.`
+          : '¡Y tu Bitácora está completa: todas las especies y todos los colores!'];
     },
     hudTeam: (n, counts) => `Chispas: ${n} · ${Object.values(counts || {}).filter(Boolean).length}/6 especies`,
     hudMission: 'Misión: atrapa una Lumi',
@@ -334,13 +338,17 @@ const S = {
       'Oh, and two problems. A giant Supercapacitor has settled on the left dock of Capacitor Lake and nobody can fish.',
       "And a gang of rebel components took over my lab, with an ESP32 as their boss. I left the door open: it's right behind me.",
     ],
-    voltaLater: (save) => {
+    voltaLater: (save, log = { kinds: 0, total: 6, missingColors: 0 }) => {
       const b = save.bosses || [];
       const gang = ['diode', 'cap', 'transistor', 'pot'].filter((g) => b.includes(g)).length;
       if (!b.includes('supercap') && gang < 4) return ['Two challenges are waiting: the Supercapacitor at Capacitor Lake and the gang in my lab (the door behind me).', 'Against a capacitor, think about time: τ = R × C. Against LEDs, think about current: I = V ÷ R.'];
       if (!b.includes('supercap')) return ['You got my lab back! The Supercapacitor on the left dock of Capacitor Lake is still there.', 'A capacitor takes one time constant to charge: τ = R × C. More resistance, slower charge.'];
       if (!b.includes('esp32')) return [`You've beaten ${gang} of the 4 in my lab's gang. ${gang === 4 ? 'Only the ESP32 is left!' : 'When all four fall, the ESP32 will have to fight.'}`, 'Careful: an ESP32 pin gives only 3.3 V and handles little current. Mind every milliamp.'];
-      return [`${save.name}, you beat every boss! You're officially a Voltlandia engineer.`, 'Keep catching Sparks: your Log still has kinds to fill in.'];
+      return [`${save.name}, you beat every boss! You're officially a Voltlandia engineer.`, log.kinds < log.total
+        ? `Keep catching Sparks: your Log is missing ${log.total - log.kinds} ${log.total - log.kinds === 1 ? 'kind' : 'kinds'}.`
+        : log.missingColors > 0
+          ? `You have all ${log.total} kinds! If you like, look for the colours you're missing: ${log.missingColors} left.`
+          : 'And your Log is complete: every kind and every colour!'];
     },
     hudTeam: (n, counts) => `Sparks: ${n} · ${Object.values(counts || {}).filter(Boolean).length}/6 kinds`,
     hudMission: 'Mission: catch a Lumi',

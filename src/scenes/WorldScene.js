@@ -9,6 +9,7 @@ import { openBlast } from './BlastScene.js';
 import { openShop } from './ShopScene.js';
 import { openLessons } from './LessonScene.js';
 import { bossOpen } from '../bosses.js';
+import { logProgress } from '../extras.js';
 
 // the door of the hat shop in Pueblo Ohm
 const SHOP_DOOR = { x: 47, y: 33 };
@@ -323,7 +324,7 @@ export class WorldScene extends Phaser.Scene {
         openLessons(this, { topic: 'ohm', pause: ['World', 'UI'] });
       });
     } else if (s.mission === 'done') {
-      this.ui.say(t('voltaLater', s), 'volta-portrait');
+      this.ui.say(t('voltaLater', s, logProgress(s)), 'volta-portrait');
     } else if (s.team.length === 0) {
       this.ui.say(t('voltaWaiting'), 'volta-portrait');
     } else {

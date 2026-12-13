@@ -85,6 +85,17 @@ export function logEntries(save) {
   });
 }
 
+/** How full the Spark log is: kinds caught, total kinds, and colours still missing among caught kinds. */
+export function logProgress(save) {
+  const list = logEntries(save);
+  const caught = list.filter((e) => e.status === 'caught');
+  return {
+    kinds: caught.length,
+    total: list.length,
+    missingColors: caught.reduce((n, e) => n + e.colors.length - e.caughtColors.length, 0),
+  };
+}
+
 /** Note that the player met a species. Returns true the first time. */
 export function markSeen(save, species) {
   if (!Array.isArray(save.seenSpecies)) save.seenSpecies = [];
