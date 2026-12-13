@@ -5,7 +5,7 @@ import { fresh, store, wipe } from '../save.js';
 import { texOf } from '../logic.js';
 import { bindMute, isMuted, setMuted, playMusic } from '../audio.js';
 
-export const VERSION = 'v3';
+export const VERSION = 'v4';
 
 export class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
