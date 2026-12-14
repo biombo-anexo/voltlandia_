@@ -62,9 +62,13 @@ export class WorkbenchScene extends Phaser.Scene {
     this.body = this.add.container(0, 0);
 
     // Profe Volta's box
-    this.add.rectangle(24, 440, 912, 84, 0xf4f4f4).setOrigin(0).setStrokeStyle(4, 0x1a1c2c);
+    // tap the box (or press ? or H) to hear the rest of a longer explanation
+    this.add.rectangle(24, 440, 912, 84, 0xf4f4f4).setOrigin(0).setStrokeStyle(4, 0x1a1c2c)
+      .setInteractive().on('pointerdown', () => { if (this.pages.length) this.help(); });
     this.add.image(58, 482, 'volta-portrait').setScale(1.7);
-    this.msg = txt(this, 90, 448, '', 17, '#1a1c2c', { wordWrap: { width: 830 }, lineSpacing: -2 });
+    this.msg = txt(this, 90, 448, '', 17, '#1a1c2c', { wordWrap: { width: 800 }, lineSpacing: -2 });
+    this.moreMark = txt(this, 926, 506, t('wbMore'), 13, '#b13e53').setOrigin(1, 0).setVisible(false);
+    this.pages = [];
 
     const k = this.input.keyboard;
     k.on('keydown-ESC', () => this.close());
@@ -80,13 +84,22 @@ export class WorkbenchScene extends Phaser.Scene {
     k.on('keydown-ONE', () => this.switchTab('rack'));
     k.on('keydown-TWO', () => this.switchTab('bench'));
     k.on('keydown-THREE', () => this.switchTab('scope'));
+    k.on('keydown-H', () => this.help());
 
     this.switchTab(this.tab, true);
     this.cameras.main.fadeIn(180, 26, 28, 44);
   }
 
   // ---------- shared ----------
+  /** Volta speaks. An array is a longer explanation: the first page now, the rest on ? or a tap. */
   say(s) {
+    const pages = Array.isArray(s) ? s.slice() : [s];
+    this.pages = pages.slice(1);
+    this.showPage(pages[0]);
+  }
+
+  showPage(s) {
+    this.moreMark.setVisible(this.pages.length > 0);
     this.msg.setFontSize(Math.round(17 * 1.3)).setText(s);
     for (let size = 16; this.msg.height > 74 && size >= 12; size--) this.msg.setFontSize(Math.round(size * 1.3));
   }
@@ -109,6 +122,7 @@ export class WorkbenchScene extends Phaser.Scene {
 
   /** Each press of ? shows the next line of the guide for this tool. */
   help() {
+    if (this.pages.length) return this.showPage(this.pages.shift());
     const lines = t('wbGuide')[this.tab];
     this.say(lines[this.helpStep % lines.length]);
     this.helpStep++;
@@ -393,15 +407,23 @@ export class WorkbenchScene extends Phaser.Scene {
     this.axisV = this.add2(txt(this, 40, 108, '', 13, '#94b0c2'));
     const X = 610, s = this.scope;
     this.rows = [
-      this.stepper(X, 108, t('wbRows').mode, (d) => { s.mode = s.mode === 'rc' ? 'pwm' : 'rc'; this.scopeChanged(); }, 320, 125),
-      this.stepper(X, 150, t('wbRows').r, (d) => { s.r = Phaser.Math.Clamp(s.r + d, 0, SCOPE_RESISTORS.length - 1); this.scopeChanged(); }, 320, 125),
-      this.stepper(X, 192, t('wbRows').c, (d) => { s.c = Phaser.Math.Clamp(s.c + d, 0, SCOPE_CAPS.length - 1); this.scopeChanged(); }, 320, 125),
-      this.stepper(X, 234, t('wbRows').v, (d) => { s.v = Phaser.Math.Wrap(s.v + d, 0, 2); this.scopeChanged(); }, 320, 125),
-      this.stepper(X, 150, t('wbRows').duty, (d) => { s.duty = Phaser.Math.Clamp(s.duty + d, 0, DUTIES.length - 1); this.scopeChanged(); }, 320, 125),
+      this.stepper(X, 108, t('wbRows').mode, () => { s.mode = s.mode === 'rc' ? 'pwm' : 'rc'; this.scopeChanged('mode'); }, 320, 125),
+      this.stepper(X, 150, t('wbRows').r, (d) => this.scopeStep('r', d, SCOPE_RESISTORS.length), 320, 125),
+      this.stepper(X, 192, t('wbRows').c, (d) => this.scopeStep('c', d, SCOPE_CAPS.length), 320, 125),
+      this.stepper(X, 234, t('wbRows').v, (d) => { s.v = Phaser.Math.Wrap(s.v + d, 0, 2); this.scopeChanged('v'); }, 320, 125),
+      this.stepper(X, 150, t('wbRows').duty, (d) => this.scopeStep('duty', d, DUTIES.length), 320, 125),
     ];
     this.readout = this.add2(txt(this, X, 280, '', 14, '#73eff7', { wordWrap: { width: 320 }, lineSpacing: -2 }));
     this.measureBtn = this.add2(button(this, X + 182, 380, 138, 48, t('wbMeasure'), () => this.measure(), 0x38b764));
     this.scopeChanged(true);
+  }
+
+
+  /** Move R, C or the duty one step; at either end nothing changes and Volta stays quiet. */
+  scopeStep(key, d, n) {
+    const before = this.scope[key];
+    this.scope[key] = Phaser.Math.Clamp(before + d, 0, n - 1);
+    this.scopeChanged(this.scope[key] === before ? null : { key, up: d > 0 });
   }
 
   scopeVals() {
@@ -409,7 +431,9 @@ export class WorkbenchScene extends Phaser.Scene {
     return { mode: s.mode, ohms: SCOPE_RESISTORS[s.r], uf: SCOPE_CAPS[s.c], volts: s.mode === 'pwm' ? 3.3 : [3.3, 5][s.v], duty: DUTIES[s.duty] };
   }
 
-  scopeChanged(quiet = false) {
+  /** Redraw after a change; `why` says what changed so Volta can say why the result moves. */
+  scopeChanged(why = null) {
+    const quiet = why === true || why === null;
     const v = this.scopeVals();
     const [modeRow, rRow, cRow, vRow, dRow] = this.rows;
     modeRow.val.setText(t('wbScopeModes')[v.mode]);
@@ -429,7 +453,22 @@ export class WorkbenchScene extends Phaser.Scene {
       this.readout.setText(`${t('wbPwm', v.duty, pwmAverage(v.volts, v.duty))}\n${t('wbPwmNote')}`);
     }
     this.drawScope(0);
-    if (!quiet) babble(this, 'ohmito', 'tic');
+    if (quiet) return;
+    babble(this, 'ohmito', 'tic');
+    const tau = tauOf(v.ohms, v.uf);
+    if (why === 'mode') this.say(t('wbWhyMode')[v.mode]);
+    else if (why === 'v') this.say(t('wbWhyV', v.volts));
+    else if (why.key === 'r') this.say(t('wbWhyR', why.up, tau));
+    else if (why.key === 'c') this.say(t('wbWhyC', why.up, tau));
+    else if (why.key === 'duty') this.say(t('wbWhyDuty', v.duty, pwmAverage(v.volts, v.duty)));
+  }
+
+  /** Volta's longer explanation of what the last measurement shows. */
+  whyPages() {
+    const v = this.scopeVals();
+    if (v.mode !== 'rc') return t('wbWhyPwm', v.duty, pwmAverage(v.volts, v.duty));
+    const tau = tauOf(v.ohms, v.uf);
+    return t('wbWhyRc', tau, v.volts, tau * 5 > SCOPE_MAX_WINDOW, SCOPE_MAX_WINDOW);
   }
 
   /** The grid and the trace, drawn up to `upTo` (0 to 1) of the screen. */
@@ -458,21 +497,22 @@ export class WorkbenchScene extends Phaser.Scene {
       g.lineStyle(1, 0xf7e26b, 0.7).lineBetween(X0, py(v.volts * 0.632), X1, py(v.volts * 0.632));
       if (tau <= win) g.lineBetween(px(tau, win), Y0, px(tau, win), Y1);
       g.lineStyle(1, 0xb13e53, 0.6).lineBetween(X0, py(v.volts), X1, py(v.volts));
-      if (upTo <= 0) return;
+      // before Measure, a faint preview of the curve; Measure draws it bright, left to right
+      const preview = upTo <= 0, upto = preview ? 1 : upTo;
       const pts = rcCurve(v.volts, v.ohms, v.uf, 120, win);
-      tr.lineStyle(3, 0x38b764);
+      tr.lineStyle(preview ? 2 : 3, 0x38b764, preview ? 0.3 : 1);
       tr.beginPath();
-      pts.filter((p) => p.t <= win * upTo).forEach((p, i) => (i ? tr.lineTo(px(p.t, win), py(p.v)) : tr.moveTo(px(p.t, win), py(p.v))));
+      pts.filter((p) => p.t <= win * upto).forEach((p, i) => (i ? tr.lineTo(px(p.t, win), py(p.v)) : tr.moveTo(px(p.t, win), py(p.v))));
       tr.strokePath();
     } else {
       this.axisT.setText('t');
       this.ticks.forEach((tk) => tk.setText(''));
       g.lineStyle(1, 0xf7e26b, 0.7).lineBetween(X0, py(pwmAverage(v.volts, v.duty)), X1, py(pwmAverage(v.volts, v.duty)));
-      if (upTo <= 0) return;
+      const preview = upTo <= 0, upto = preview ? 1 : upTo;
       const pts = pwmWave(v.volts, v.duty, 4);
-      tr.lineStyle(3, 0x73eff7);
+      tr.lineStyle(preview ? 2 : 3, 0x73eff7, preview ? 0.3 : 1);
       tr.beginPath();
-      pts.filter((p) => p.t <= 4 * upTo).forEach((p, i) => (i ? tr.lineTo(px(p.t, 4), py(p.v)) : tr.moveTo(px(p.t, 4), py(p.v))));
+      pts.filter((p) => p.t <= 4 * upto).forEach((p, i) => (i ? tr.lineTo(px(p.t, 4), py(p.v)) : tr.moveTo(px(p.t, 4), py(p.v))));
       tr.strokePath();
     }
   }
@@ -487,7 +527,10 @@ export class WorkbenchScene extends Phaser.Scene {
         this.measuring = false;
         const v = this.scopeVals();
         const st = v.mode === 'rc' ? { tool: 'scope', tau: tauOf(v.ohms, v.uf) } : { tool: 'scope', duty: v.duty };
-        if (!this.claim(st)) this.say(this.readout.text.replace('\n', ' '));
+        // the challenge news first (if any), then why the trace looks like this
+        const won = this.claim(st);
+        const why = this.whyPages();
+        this.say(won ? [this.msg.text, ...why] : why);
       },
     });
   }

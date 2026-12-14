@@ -53,11 +53,22 @@ export class BossScene extends Phaser.Scene {
   create() {
     const W = 960;
     this.save = this.registry.get('save');
-    const inLab = this.id !== 'supercap';
+    // where the fight happens: the volcano's bosses fight by the lava, the gang in the lab
+    const inVolcano = this.boss.world === 'volcano';
+    const inLab = this.id !== 'supercap' && !inVolcano;
     const g = this.add.graphics();
-    if (inLab) g.fillGradientStyle(0x1a1c2c, 0x1a1c2c, 0x333c57, 0x333c57, 1).fillRect(0, 0, W, 360);
-    else g.fillGradientStyle(0x29366f, 0x29366f, 0x3b5dc9, 0x3b5dc9, 1).fillRect(0, 0, W, 360);
-    g.fillStyle(inLab ? 0x566c86 : 0x8a6a4a).fillRect(0, 300, W, 60);
+    if (inVolcano) {
+      g.fillGradientStyle(0x2a0f12, 0x2a0f12, 0xd9502e, 0xd9502e, 1).fillRect(0, 0, W, 360);
+      g.fillStyle(0x4a2a2a).fillTriangle(180, 300, 420, 70, 660, 300);
+      g.fillStyle(0xff8a3a).fillTriangle(385, 105, 455, 105, 420, 70);
+      for (let i = 0; i < 5; i++) g.fillStyle(0x6a5a5a, 0.5).fillCircle(405 + i * 16, 45 - i * 9, 12 + i * 3);
+      g.fillStyle(0x3a2a2e).fillRect(0, 300, W, 60);
+      g.fillStyle(0xff6a2a).fillRect(0, 344, W, 10);
+    } else {
+      if (inLab) g.fillGradientStyle(0x1a1c2c, 0x1a1c2c, 0x333c57, 0x333c57, 1).fillRect(0, 0, W, 360);
+      else g.fillGradientStyle(0x29366f, 0x29366f, 0x3b5dc9, 0x3b5dc9, 1).fillRect(0, 0, W, 360);
+      g.fillStyle(inLab ? 0x566c86 : 0x8a6a4a).fillRect(0, 300, W, 60);
+    }
     g.fillStyle(0xe8d8b0).fillRect(0, 360, W, 180);
     if (inLab) for (let i = 0; i < 8; i++) g.fillStyle(0x73eff7, 0.25).fillRect(30 + i * 120, 20, 60, 8);
 

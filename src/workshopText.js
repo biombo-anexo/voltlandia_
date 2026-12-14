@@ -27,14 +27,16 @@ export const WS = {
       ],
       scope: [
         'Este es el osciloscopio: dibuja cómo cambia un voltaje con el tiempo.',
+        'Arriba, en la fila Vista, cambias de modo con ◀ ▶: Carga RC o PWM. Cada reto te dice qué vista usar.',
         'En Carga RC eliges una resistencia y un condensador y ves cómo se carga. La constante de tiempo es τ = R × C.',
         'En PWM ves cómo el ESP32 enciende y apaga un pin muy rápido para dar medio brillo. Cambia el ciclo de trabajo con ◀ ▶.',
+        'Pulsa Medir y te explico por qué la curva sale así. Si hay más, pulsa ? o toca mi recuadro para seguir.',
       ],
     },
     wbHelp: {
       rack: 'Toca una pieza para ver qué es y cómo se usa.',
       bench: 'Elige fuente, LED, resistencia y programa con ◀ ▶, y pulsa Probar.',
-      scope: 'Elige R y C (o el ciclo de PWM) con ◀ ▶ y pulsa Medir.',
+      scope: 'En la fila Vista cambias entre Carga RC y PWM con ◀ ▶. Ajusta los valores y pulsa Medir.',
     },
     wbParts: {
       led: { name: 'LED', what: 'Un diodo que da luz. Cada color necesita su propio voltaje: rojo unos 2 V, azul unos 3 V.', how: 'La pata larga (ánodo) va hacia el positivo. Siempre con una resistencia en serie.', tip: 'Le gustan de 5 a 20 mA. Por encima de 30 mA se quema.' },
@@ -91,8 +93,8 @@ export const WS = {
       blink: 'Haz que el LED parpadee desde el GPIO 2 sin pasar de 20 mA.',
       button: 'Usa el programa Botón y enciende el LED pulsando, con buena corriente.',
       pot: 'Usa el programa Potenciómetro y cambia el brillo con la perilla.',
-      tau1: 'En el osciloscopio, arma una carga RC con τ cercano a 1 segundo.',
-      pwmHalf: 'En el osciloscopio, deja la señal PWM en 50 % de ciclo de trabajo.',
+      tau1: 'En el osciloscopio, con la Vista en Carga RC, arma una carga con τ cercano a 1 segundo (τ = R × C) y pulsa Medir.',
+      pwmHalf: 'En el osciloscopio, cambia la Vista a PWM con ◀ ▶, deja el Ciclo en 50 % y pulsa Medir.',
     },
     wbChallengeLine: (i, n, text) => `Reto ${i} de ${n}: ${text}`,
     wbChallengeWon: (text) => `¡Reto cumplido! ${text} Te ganaste 1 estrella.`,
@@ -102,10 +104,41 @@ export const WS = {
     wbTau: (r, c, tau) => `τ = R × C = ${ohmsEs(r)} × ${ufEs(c)} = ${es1(tau, 3)} s`,
     wbTauNote: (tau, v) => `En ${es1(tau, 2)} s llega al 63 % (${es1(v * 0.632, 2)} V). En 5τ ya está casi lleno.`,
     wbTauSlow: (w) => `Tan lento que no termina de cargar en los ${w} s de la pantalla: baja R o C.`,
-    wbPwm: (d, avg) => `Encendido el ${Math.round(d * 100)} % del tiempo → promedio ${es1(avg, 2)} V`,
+    wbPwm: (d, avg) => `Encendido el ${Math.round(d * 100)} % del tiempo → promedio ${es1(avg, 2)}\u00a0V`,
     wbPwmNote: 'El LED parpadea miles de veces por segundo; tu ojo solo ve el promedio, y por eso brilla menos.',
     wbAxis: { t: 't (s)', v: 'V' },
-    wbKeys: '← → cambia · ↑ ↓ fila · Enter prueba · Esc cierra',
+    wbKeys: '← → cambia · ↑ ↓ fila · Enter prueba · H sigue · Esc cierra',
+    wbMore: '▼ ? sigue',
+    // why each thing happens on the oscilloscope, told by Profe Volta
+    wbWhyMode: {
+      rc: 'Vista en Carga RC: aquí ves cómo una resistencia llena un condensador. Elige R y C y pulsa Medir.',
+      pwm: 'Vista en PWM: aquí ves cómo el ESP32 prende y apaga un pin muy rápido. Cambia el Ciclo y pulsa Medir.',
+    },
+    wbWhyR: (up, tau) => (up
+      ? `Subiste la resistencia: frena más la corriente, la carga entra más despacio y el condensador tarda más en llenarse. Ahora τ = ${es1(tau, 3)} s.`
+      : `Bajaste la resistencia: deja pasar más corriente, la carga entra más rápido y el condensador se llena antes. Ahora τ = ${es1(tau, 3)} s.`),
+    wbWhyC: (up, tau) => (up
+      ? `Un condensador más grande guarda más carga, como un tanque más grande: con la misma corriente tarda más en llenarse. Ahora τ = ${es1(tau, 3)} s.`
+      : `Un condensador más pequeño guarda menos carga, así que con la misma corriente se llena antes. Ahora τ = ${es1(tau, 3)} s.`),
+    wbWhyV: (v) => `Con ${es1(v, 1)} V la curva llega más arriba, pero no más rápido: el tiempo solo depende de R y C. En τ siempre llega al 63 % de la fuente.`,
+    wbWhyDuty: (d, avg) => (d <= 0
+      ? 'Con 0 % el pin nunca se prende: 0 V todo el tiempo y el LED apagado.'
+      : d >= 1 ? 'Con 100 % el pin nunca se apaga: es igual que dejarlo en HIGH, 3,3 V fijos y brillo completo.'
+        : `Ahora el pin pasa prendido el ${Math.round(d * 100)} % de cada periodo y apagado el resto, así que el promedio es ${es1(avg, 2)} V.`),
+    wbWhyRc: (tau, v, slow, w) => [
+      `¿Por qué la curva sube rápido y luego se aplana? Al empezar, el condensador está vacío: los ${es1(v, 1)} V de la fuente quedan sobre la resistencia y pasa mucha corriente.`,
+      'Mientras se llena, el condensador sube su propio voltaje y "empuja de vuelta". A la resistencia le queda menos voltaje, pasa menos corriente y la carga entra cada vez más lento.',
+      `τ = R × C = ${es1(tau, 3)} s es la constante de tiempo: en τ llega al 63 % (${es1(v * 0.632, 2)} V), en 3τ al 95 % y en 5τ al 99 %. El 63 % sale de 1 − 1/e ≈ 0,632.`,
+      slow
+        ? `Con τ = ${es1(tau, 3)} s la carga es tan lenta que no termina en los ${w} s de la pantalla. Baja R o C para verla completa.`
+        : 'Para eso sirve un RC: hace retardos y temporizadores, suaviza señales y convierte un PWM en un voltaje casi fijo.',
+    ],
+    wbWhyPwm: (d, avg) => [
+      '¿Por qué la señal tiene forma de escalones? Un pin digital del ESP32 solo sabe dar 0 V o 3,3 V: no puede dar "medio voltaje".',
+      `Para imitarlo, lo prende y apaga cientos o miles de veces por segundo. El ciclo de trabajo es la parte de cada periodo que pasa prendido: aquí ${Math.round(d * 100)} %.`,
+      `Promedio = 3,3 V × ${Math.round(d * 100)} % = ${es1(avg, 2)} V. La línea amarilla marca ese promedio.`,
+      'Tu ojo no alcanza a ver parpadeos tan rápidos y promedia la luz, por eso el LED se ve más tenue. Igual se controla la velocidad de un motor: recibe la potencia promedio.',
+    ],
     // Volta and Amper talk about the workshop
     voltaWorkshop: (d, n) => (d === 0
       ? '¿Ya probaste mi taller? En el laboratorio hay una mesa con un ESP32, un estante de piezas y un osciloscopio. ¡Te enseño a usar cada uno!'
@@ -132,14 +165,16 @@ export const WS = {
       ],
       scope: [
         'This is the oscilloscope: it draws how a voltage changes over time.',
+        'At the top, on the View row, you switch mode with ◀ ▶: RC charge or PWM. Each challenge tells you which view to use.',
         'In RC charge you pick a resistor and a capacitor and watch it charge. The time constant is τ = R × C.',
         'In PWM you see how the ESP32 switches a pin on and off very fast to give half brightness. Change the duty cycle with ◀ ▶.',
+        'Press Measure and I will explain why the curve looks like that. If there is more, press ? or tap my box to go on.',
       ],
     },
     wbHelp: {
       rack: 'Tap a part to see what it is and how to use it.',
       bench: 'Pick source, LED, resistor and program with ◀ ▶, then press Test.',
-      scope: 'Pick R and C (or the PWM duty) with ◀ ▶ and press Measure.',
+      scope: 'On the View row you switch between RC charge and PWM with ◀ ▶. Set the values and press Measure.',
     },
     wbParts: {
       led: { name: 'LED', what: 'A diode that gives light. Each colour needs its own voltage: red about 2 V, blue about 3 V.', how: 'The long leg (anode) goes towards positive. Always with a resistor in series.', tip: 'It likes 5 to 20 mA. Above 30 mA it burns.' },
@@ -196,8 +231,8 @@ export const WS = {
       blink: 'Make the LED blink from GPIO 2 without going over 20 mA.',
       button: 'Use the Button program and light the LED by pressing, with a good current.',
       pot: 'Use the Potentiometer program and change the brightness with the knob.',
-      tau1: 'On the oscilloscope, build an RC charge with τ close to 1 second.',
-      pwmHalf: 'On the oscilloscope, set the PWM signal to a 50 % duty cycle.',
+      tau1: 'On the oscilloscope, with View on RC charge, build a charge with τ close to 1 second (τ = R × C) and press Measure.',
+      pwmHalf: 'On the oscilloscope, switch View to PWM with ◀ ▶, set Duty to 50 % and press Measure.',
     },
     wbChallengeLine: (i, n, text) => `Challenge ${i} of ${n}: ${text}`,
     wbChallengeWon: (text) => `Challenge done! ${text} You earned 1 star.`,
@@ -207,10 +242,40 @@ export const WS = {
     wbTau: (r, c, tau) => `τ = R × C = ${ohmsEn(r)} × ${c} µF = ${en1(tau, 3)} s`,
     wbTauNote: (tau, v) => `At ${en1(tau, 2)} s it reaches 63 % (${en1(v * 0.632, 2)} V). By 5τ it is almost full.`,
     wbTauSlow: (w) => `So slow it does not finish charging in the ${w} s on screen: lower R or C.`,
-    wbPwm: (d, avg) => `On ${Math.round(d * 100)} % of the time → average ${en1(avg, 2)} V`,
+    wbPwm: (d, avg) => `On ${Math.round(d * 100)} % of the time → average ${en1(avg, 2)}\u00a0V`,
     wbPwmNote: 'The LED flickers thousands of times a second; your eye only sees the average, so it glows dimmer.',
     wbAxis: { t: 't (s)', v: 'V' },
-    wbKeys: '← → change · ↑ ↓ row · Enter test · Esc close',
+    wbKeys: '← → change · ↑ ↓ row · Enter test · H more · Esc close',
+    wbMore: '▼ ? more',
+    wbWhyMode: {
+      rc: 'View on RC charge: here you see a resistor filling a capacitor. Pick R and C and press Measure.',
+      pwm: 'View on PWM: here you see the ESP32 switching a pin on and off very fast. Change the Duty and press Measure.',
+    },
+    wbWhyR: (up, tau) => (up
+      ? `You raised the resistor: it holds back more current, charge flows in slower and the capacitor takes longer to fill. Now τ = ${en1(tau, 3)} s.`
+      : `You lowered the resistor: more current gets through, charge flows in faster and the capacitor fills sooner. Now τ = ${en1(tau, 3)} s.`),
+    wbWhyC: (up, tau) => (up
+      ? `A bigger capacitor holds more charge, like a bigger tank: with the same current it takes longer to fill. Now τ = ${en1(tau, 3)} s.`
+      : `A smaller capacitor holds less charge, so with the same current it fills sooner. Now τ = ${en1(tau, 3)} s.`),
+    wbWhyV: (v) => `With ${en1(v, 1)} V the curve climbs higher, but not faster: the timing only depends on R and C. At τ it always reaches 63 % of the source.`,
+    wbWhyDuty: (d, avg) => (d <= 0
+      ? 'At 0 % the pin never turns on: 0 V all the time and the LED stays off.'
+      : d >= 1 ? 'At 100 % the pin never turns off: same as leaving it HIGH, a steady 3.3 V and full brightness.'
+        : `Now the pin is on for ${Math.round(d * 100)} % of every period and off the rest, so the average is ${en1(avg, 2)} V.`),
+    wbWhyRc: (tau, v, slow, w) => [
+      `Why does the curve rise fast and then flatten? At first the capacitor is empty: the source's ${en1(v, 1)} V all sit across the resistor and a lot of current flows.`,
+      'As it fills, the capacitor builds up its own voltage and "pushes back". The resistor is left with less voltage, less current flows and the charge comes in slower and slower.',
+      `τ = R × C = ${en1(tau, 3)} s is the time constant: at τ it reaches 63 % (${en1(v * 0.632, 2)} V), at 3τ 95 % and at 5τ 99 %. The 63 % comes from 1 − 1/e ≈ 0.632.`,
+      slow
+        ? `With τ = ${en1(tau, 3)} s the charge is so slow it does not finish in the ${w} s on screen. Lower R or C to see all of it.`
+        : 'That is what an RC is for: delays and timers, smoothing signals, and turning PWM into an almost steady voltage.',
+    ],
+    wbWhyPwm: (d, avg) => [
+      'Why is the signal made of steps? A digital ESP32 pin can only give 0 V or 3.3 V: it cannot give "half a voltage".',
+      `To fake it, it switches on and off hundreds or thousands of times a second. The duty cycle is the part of each period it stays on: here ${Math.round(d * 100)} %.`,
+      `Average = 3.3 V × ${Math.round(d * 100)} % = ${en1(avg, 2)} V. The yellow line marks that average.`,
+      'Your eye cannot follow such fast blinking and averages the light, so the LED looks dimmer. A motor speed is controlled the same way: it gets the average power.',
+    ],
     voltaWorkshop: (d, n) => (d === 0
       ? 'Have you tried my workshop? In the lab there is a bench with an ESP32, a parts rack and an oscilloscope. I will teach you to use each one!'
       : d < n ? `You have done ${d} of ${n} challenges in my workshop. Drop by any time: the ESP32 bench is waiting.` : null),
